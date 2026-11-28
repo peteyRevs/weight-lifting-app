@@ -46,6 +46,20 @@
             #endif
         }
 
+        @Test(
+            "F19 S5: stateChanges yields once activation completes, and on the phone at each change of the watch"
+        )
+        func stateChanges_followActivationAndTheWatch() async {
+            let activator = CompanionSessionActivator()
+            var changes = activator.stateChanges.makeAsyncIterator()
+            activator.session(WCSession.default, activationDidCompleteWith: .activated, error: nil)
+            #expect(await changes.next() != nil)
+            #if os(iOS)
+                activator.sessionWatchStateDidChange(WCSession.default)
+                #expect(await changes.next() != nil)
+            #endif
+        }
+
         @Test("As the session's one delegate it reports reachability to the transport and hands it each message")
         func delegate_feedsTheTransport() async throws {
             let activator = CompanionSessionActivator()

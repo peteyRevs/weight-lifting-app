@@ -17,6 +17,8 @@ public struct LedgerStores: Sendable {
     public let stats: GRDBStatsQueries
     /// "Delete all data" over the same queue (F14 S3): what the `dataReset` key is bound to.
     public let reset: GRDBDataReset
+    /// The companion tables (F19): what the phone's `ProgramPusher` keeps its last context and file digest in.
+    public let companion: GRDBCompanionStore
 
     /// The stores over `queue`, each given `now` (the injected date).
     public init(_ queue: DatabaseQueue, deviceID: DeviceID, now: @escaping @Sendable () -> Date) {
@@ -29,6 +31,7 @@ public struct LedgerStores: Sendable {
         settings = GRDBSettingsRepository(queue, now: now)
         stats = GRDBStatsQueries(queue, now: now)
         reset = GRDBDataReset(queue, now: now)
+        companion = GRDBCompanionStore(queue, now: now)
     }
 
     /// Opens and migrates the database at `url` (`LedgerDatabase.open(at:protection:)`, synchronous), then reads
