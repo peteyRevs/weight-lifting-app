@@ -10,8 +10,9 @@ nonisolated struct WatchIdleInput: Sendable {
     /// The session's last workout. A finished one of today's session, started today, makes the day "Logged" with
     /// its sets and volume.
     var workout: WorkoutState?
-    /// Whether the watch's history holds a finished workout of today's session that started today: "Logged earlier
-    /// today", for a workout this session did not see end (`isLogged(today:in:)`).
+    /// Whether the watch's history holds a finished workout of today's session that started today, or the phone's
+    /// context says it logged one (F19 S8): "Logged earlier today", for a workout this session did not see end
+    /// (`isLogged(today:in:)`, `isLogged(today:context:)`).
     var isTodayLogged = false
     var settings: Settings
     var now: Date
@@ -99,6 +100,27 @@ nonisolated extension WatchPresentation {
             workout.phase == .finished && workout.source == source
                 && CivilDate(workout.startedAt, in: calendar) == CivilDate(now, in: calendar)
         }
+    }
+
+    /// Whether `context`, the phone's as the watch stores it, says today's session of `program` was logged today
+    /// (F19 S8): it names the program, and its day is today's by the watch's own calendar, in the same program week
+    /// and on the same weekday, so a context from an earlier day, which the phone could not replace while it was
+    /// away, says nothing. False on a rest day.
+    static func isLogged(
+        today program: Program,
+        context: CompanionContext?,
+        settings: Settings,
+        now: Date,
+        calendar: Calendar
+    ) -> Bool {
+        guard let context, context.programID == program.id, let day = context.nextDay, day.isToday,
+              day.isLoggedToday
+        else {
+            return false
+        }
+        let weeks = WeekCalendar(startDate: program.startDate, weekStart: settings.weekStart, calendar: calendar)
+        return weeks.scheduledDay(on: now, in: program) == day.dayTemplateID
+            && weeks.weekIndex(for: now) == context.weekIndex && weeks.weekday(of: now) == day.weekday
     }
 
     /// "Logged · 18 sets · 24,180 lb" for the session's finished workout of `source` that started today (the

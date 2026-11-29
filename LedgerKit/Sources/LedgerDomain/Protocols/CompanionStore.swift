@@ -34,6 +34,9 @@ public protocol CompanionStore: Sendable {
     func state() async throws -> CompanionState
     /// Replaces the state whole.
     func saveState(_ state: CompanionState) async throws
+    /// The stored state's context now, then after every save that changes it (F19 S8: the watch's idle screen reads
+    /// what the phone logged today). A save that changes only the program file's hash emits nothing.
+    func observeContext() -> AsyncStream<CompanionContext?>
     /// Replaces every stored last performance with `performance`, all or none.
     func replaceLastPerformance(_ performance: [ExerciseID: LastPerformance]) async throws
     /// Every stored last performance, exactly as saved.

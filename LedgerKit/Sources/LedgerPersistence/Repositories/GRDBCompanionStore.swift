@@ -97,16 +97,25 @@ public struct GRDBCompanionStore: CompanionStore {
     /// A row this build cannot read throws (`CompanionCodecError` for the context, `malformedColumn` for a column of
     /// the wrong kind) rather than reading as empty, which would let a stale revision through.
     public func state() async throws -> CompanionState {
-        try await queue.read { database in
-            let sql = "SELECT context, program_sha256 FROM companion_state WHERE id = 'singleton'"
-            guard let row = try Row.fetchOne(database, sql: sql) else {
-                return .empty
-            }
-            return try CompanionState(
-                context: Self.blob(row, "context").map { try CompanionCodec.decode(CompanionContext.self, from: $0) },
-                programFileSHA256: Self.blob(row, "program_sha256")
-            )
+        try await queue.read(Self.fetchState)
+    }
+
+    /// A row it cannot read ends the stream, the error logged, as every observation's does.
+    public func observeContext() -> AsyncStream<CompanionContext?> {
+        ValueObservation.tracking { database in try Self.fetchState(database).context }
+            .removeDuplicates()
+            .stream(in: queue)
+    }
+
+    private static func fetchState(_ database: Database) throws -> CompanionState {
+        let sql = "SELECT context, program_sha256 FROM companion_state WHERE id = 'singleton'"
+        guard let row = try Row.fetchOne(database, sql: sql) else {
+            return .empty
         }
+        return try CompanionState(
+            context: blob(row, "context").map { try CompanionCodec.decode(CompanionContext.self, from: $0) },
+            programFileSHA256: blob(row, "program_sha256")
+        )
     }
 
     public func saveState(_ state: CompanionState) async throws {

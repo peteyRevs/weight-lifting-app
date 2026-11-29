@@ -35,6 +35,8 @@
         public private(set) var activeSession: Session?
         public private(set) var discarded = false
         public private(set) var watchStartRequests = 0
+        /// How many times sharing was asked for (`requestAuthorization()`).
+        public private(set) var authorizationRequests = 0
         /// Mirrored sessions the phone was handed, every one retained (criterion 7).
         public private(set) var mirroredSessionCount = 0
         /// The mirrored session the channel is bound to (numbered from 1), nil when none is connected.
@@ -85,6 +87,7 @@
         }
 
         public func requestAuthorization() throws -> HealthAuthorization {
+            authorizationRequests += 1
             if status == .unavailable {
                 throw HealthError.unavailable
             }

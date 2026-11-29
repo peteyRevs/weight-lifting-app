@@ -206,6 +206,9 @@ extension LiveSyncWiringTests {
         _ = try await session.finish(endedAt: workout.startedAt.addingTimeInterval(60))
         let sent = await records.next()
         #expect(sent?.workoutID == workout.id && sent?.healthKitUUID == Fixtures.uuid(7001))
+        // F19 S8: the watch's own workout_health row is stored before the record is let go.
+        let row = try await composition.stores?.workouts.health(of: workout.id)
+        #expect(row?.healthKitUUID == Fixtures.uuid(7001))
         activated.yield()
         #expect(await records.next()?.workoutID == workout.id)
         composition.companionSync?.cancel()

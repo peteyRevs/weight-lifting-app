@@ -27,6 +27,8 @@ final class WatchWorkoutStore {
     private(set) var exercises: [ExerciseID: Exercise] = [:]
     /// The newest workouts in the watch's history, for "Logged earlier today".
     private(set) var recent: [WorkoutState] = []
+    /// The phone's context as the watch stores it (F19 S8), for "Logged earlier today" of a workout the phone logged.
+    private(set) var context: CompanionContext?
     /// The live connection as last heard (F17 criterion 12), and whether any state but `solo` was heard, as the phone's
     /// `hasHeardTheWatch`: from then on `solo` means the iPhone is away, not absent. Never set back.
     private(set) var connection: LiveConnectionState?
@@ -69,6 +71,7 @@ final class WatchWorkoutStore {
 
     @ObservationIgnored let appName: String
     @ObservationIgnored let healthSession: WatchHealthSession?
+    @ObservationIgnored let companion: (any CompanionStore)?
     @ObservationIgnored @Dependency(\.workoutSession) var session
     @ObservationIgnored @Dependency(\.liveConnection) private var liveConnection
     @ObservationIgnored @Dependency(\.programRepository) var programs
@@ -91,9 +94,11 @@ final class WatchWorkoutStore {
     /// - Parameters:
     ///   - appName: the app's display name (`CFBundleDisplayName`), for "Open %@ on iPhone".
     ///   - health: the watch's Health session, which the composition runs; nil shows none.
-    init(appName: String, health: WatchHealthSession? = nil) {
+    ///   - companion: the store the phone's context is kept in (F19 S8); nil reads none.
+    init(appName: String, health: WatchHealthSession? = nil, companion: (any CompanionStore)? = nil) {
         self.appName = appName
         healthSession = health
+        self.companion = companion
     }
 
     /// How many of the newest workouts "Logged earlier today" looks through: more than a day ever holds.
@@ -123,6 +128,9 @@ final class WatchWorkoutStore {
         }
         let isTodayLogged = program.map { program in
             WatchPresentation.isLogged(today: program, in: recent, settings: settings, now: now, calendar: calendar)
+                || WatchPresentation.isLogged(
+                    today: program, context: context, settings: settings, now: now, calendar: calendar
+                )
         } ?? false
         return WatchPresentation.idle(WatchIdleInput(
             program: program, exercises: exercises, workout: workout, isTodayLogged: isTodayLogged,
@@ -190,6 +198,9 @@ extension WatchWorkoutStore {
             group.addTask { await self.follow(self.settingsRepository.observe()) { $0.settings = $1 } }
             group.addTask {
                 await self.follow(self.workoutRepository.observeRecent(limit: Self.recentLimit)) { $0.recent = $1 }
+            }
+            if let companion {
+                group.addTask { await self.follow(companion.observeContext()) { $0.context = $1 } }
             }
             group.addTask {
                 await self.follow(self.exerciseRepository.observeAll()) { store, all in
