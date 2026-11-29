@@ -184,6 +184,7 @@ nonisolated extension TodayPresentation {
             // They differ only when the day was renamed after the workout began; RECENT then shows the old one.
             title: session.day.name,
             stats: stats.joined(separator: separator),
+            source: input.watches.contains(workout.originDevice) ? TodayCopy.loggedOnWatch : nil,
             action: TodayModel.Action(title: TodayCopy.viewSession, route: .openWorkout(workout.id)),
             next: nextLine(block, context)
         )

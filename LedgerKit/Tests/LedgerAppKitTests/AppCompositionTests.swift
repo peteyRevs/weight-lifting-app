@@ -55,6 +55,21 @@ struct AppCompositionTests {
         #expect(stored == [Harness.deviceUUID.uuidString])
     }
 
+    @Test("deviceDirectory is bound to the database's device rows: a recorded watch is listed (F19 S9)")
+    func deviceDirectory_readsTheDeviceRows() async throws {
+        let harness = Harness()
+        defer { harness.remove() }
+        let composition = harness.booted()
+        let stores = try #require(composition.stores)
+        let watch = DeviceID(UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x91, 0)))
+        try LocalDevice.recordPeer(watch, kind: .watch, in: stores.queue, now: Harness.now)
+        let watches = try await withDependencies { composition.bind(&$0) } operation: {
+            @Dependency(\.deviceDirectory) var devices
+            return try await devices.watches()
+        }
+        #expect(watches == [watch])
+    }
+
     @Test("A second boot on the same file seeds nothing and keeps the device")
     func secondBoot_seedsNothing() async throws {
         let harness = Harness()

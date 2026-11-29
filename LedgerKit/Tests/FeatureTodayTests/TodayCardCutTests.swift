@@ -22,8 +22,8 @@
         /// `.accessibility5` among them.
         nonisolated static let sizes = TestSweep.sizes(DynamicTypeSize.allCases)
 
-        /// The two cards' states.
-        nonisolated static let previews: [TodayPreview] = [.resume, .logged]
+        /// The two cards' states, and Logged with its watch line (F19).
+        nonisolated static let previews: [TodayPreview] = [.resume, .logged, .loggedOnWatch]
 
         /// A phone's width and Bold Text, left to right: mirroring breaks no line differently, and the reader gives
         /// a mirrored frame a few points less than it measures (Workout's `ReceiptLoggedCutAdversarialTests`).
@@ -113,9 +113,12 @@
                 Part(logged.eyebrow) { Eyebrow(logged.eyebrow) },
                 Part(logged.elapsed) { Text(logged.elapsed).ledgerFont(.caption) },
                 Part(logged.title) { Text(logged.title).ledgerFont(.heading) },
-                Part(logged.stats) { Text(logged.stats).ledgerFont(.bodyLight) },
-                Part(logged.action.title) { PillButton(logged.action.title, flush: .leading) {} }
+                Part(logged.stats) { Text(logged.stats).ledgerFont(.bodyLight) }
             ]
+            if let source = logged.source {
+                parts.append(Part(source) { Text(source).ledgerFont(.label) })
+            }
+            parts.append(Part(logged.action.title) { PillButton(logged.action.title, flush: .leading) {} })
             if let next = logged.next {
                 parts.append(Part(next) { Text(next).ledgerFont(.label) })
             }

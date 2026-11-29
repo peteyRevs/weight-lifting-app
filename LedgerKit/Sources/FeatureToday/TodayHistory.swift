@@ -11,6 +11,9 @@ nonisolated struct TodayHistory: Sendable {
     var weekWorkouts: [WorkoutState] = []
     /// `TodayInput.previousWeekVolume`.
     var previousWeekVolume: Volume?
+    /// `TodayInput.watches`. Read with the week: the phone records a watch before it saves a workout from it, so a
+    /// read made after that workout appeared knows its watch.
+    var watches: Set<DeviceID> = []
 
     /// The two stretches of time the reads cover.
     struct Ranges: Equatable, Sendable {
@@ -41,18 +44,20 @@ nonisolated struct TodayHistory: Sendable {
         return Ranges(week: week, previousWeek: weeks.previousCompleteWeek(before: now))
     }
 
-    /// Reads `ranges`: one read of the workouts, one of the volume.
+    /// Reads `ranges`: one read of the workouts, one of the volume, one of the watches.
     static func read(
         _ ranges: Ranges?,
         workouts: any WorkoutRepository,
-        stats: any StatsQueries
+        stats: any StatsQueries,
+        devices: any DeviceDirectory
     ) async throws -> TodayHistory {
         guard let ranges else {
             return TodayHistory()
         }
         return try await TodayHistory(
             weekWorkouts: workouts.workouts(in: ranges.week),
-            previousWeekVolume: stats.weeklyVolume(in: ranges.previousWeek)
+            previousWeekVolume: stats.weeklyVolume(in: ranges.previousWeek),
+            watches: devices.watches()
         )
     }
 }

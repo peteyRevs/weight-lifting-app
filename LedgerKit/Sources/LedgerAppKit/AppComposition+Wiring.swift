@@ -156,6 +156,7 @@ extension AppComposition {
         values.settingsRepository = stores.settings
         values.statsQueries = stores.stats
         values.dataReset = stores.reset
+        values.deviceDirectory = stores.devices
         values.deviceID = stores.deviceID
     }
 }

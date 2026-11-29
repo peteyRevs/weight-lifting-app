@@ -38,6 +38,7 @@ extension TodayWiringAdversarialTests {
                 $0.workoutEventStore = memory.events
                 $0.settingsRepository = memory.settings
                 $0.statsQueries = memory.stats
+                $0.deviceDirectory = memory.devices
                 $0.workoutSession = session
                 $0.deviceID = Fixtures.deviceID
                 $0.date = .constant(now)

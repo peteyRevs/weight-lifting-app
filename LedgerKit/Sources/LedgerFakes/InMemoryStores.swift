@@ -71,6 +71,8 @@
         public let events: InMemoryWorkoutEventStore
         /// The companion tables (F19), whose finished logs the workouts' pending health reads.
         public let companion: InMemoryCompanionStore
+        /// The devices by kind (F19 S9): no watch until a test records one.
+        public let devices = InMemoryDeviceDirectory()
 
         /// "Delete all data" over these stores (F14 S3), seeding the bundled catalog.
         public var reset: InMemoryDataReset {

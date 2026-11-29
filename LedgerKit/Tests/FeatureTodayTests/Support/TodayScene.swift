@@ -52,6 +52,7 @@ struct TodayScene {
             $0.workoutRepository = probed
             $0.settingsRepository = memory.settings
             $0.statsQueries = memory.stats
+            $0.deviceDirectory = memory.devices
             $0.workoutSession = session
             $0.date = DateGenerator { time.value }
             configure(&$0)

@@ -28,6 +28,7 @@ struct DependencyKeysTests {
         Read(key: "workoutEventStore") { @Dependency(\.workoutEventStore) var value; _ = value },
         Read(key: "settingsRepository") { @Dependency(\.settingsRepository) var value; _ = value },
         Read(key: "statsQueries") { @Dependency(\.statsQueries) var value; _ = value },
+        Read(key: "deviceDirectory") { @Dependency(\.deviceDirectory) var value; _ = value },
         Read(key: "dataReset") { @Dependency(\.dataReset) var value; _ = value },
         Read(key: "healthStore") { @Dependency(\.healthStore) var value; _ = value },
         Read(key: "liveWorkoutTransport") { @Dependency(\.liveWorkoutTransport) var value; _ = value },
@@ -127,6 +128,18 @@ struct DependencyKeysTests {
             #expect(try await settings.load() == .default)
             #expect(try await events.uncompactedWorkoutIDs().isEmpty)
         }
+    }
+
+    @Test("inMemoryStores binds the device directory to the stores it returns (F19 S9)")
+    func inMemoryStores_bindsTheDeviceDirectory() async throws {
+        let watch = DeviceID(Fixtures.uuid(9100))
+        let watches = try await withTestDependencies {
+            $0.inMemoryStores().devices.recordWatch(watch)
+        } operation: {
+            @Dependency(\.deviceDirectory) var devices
+            return try await devices.watches()
+        }
+        #expect(watches == [watch])
     }
 
     @Test("Stores kept after the operation answer with the date configure ended with, set after binding too (F7-11)")

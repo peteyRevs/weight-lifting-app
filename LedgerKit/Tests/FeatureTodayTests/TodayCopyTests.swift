@@ -145,8 +145,9 @@ nonisolated struct TodayCopyTests {
     @Test("No text of Today names the product")
     func catalog_neverNamesTheProduct() throws {
         let catalog = try StringCatalog(module: "FeatureToday")
-        // S3's 55, the two texts of the failed state and the resume button's spoken label (S4).
-        #expect(catalog.keys.count == 58)
+        // S3's 55, the two texts of the failed state and the resume button's spoken label (S4), and F19 S9's
+        // "Logged on Apple Watch".
+        #expect(catalog.keys.count == 59)
         #expect(catalog.problems == [])
     }
 }

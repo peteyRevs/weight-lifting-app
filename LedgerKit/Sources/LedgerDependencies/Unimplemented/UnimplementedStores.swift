@@ -124,6 +124,14 @@ struct UnimplementedWorkoutHealthRepository: WorkoutHealthRepository {
     }
 }
 
+struct UnimplementedDeviceDirectory: DeviceDirectory {
+    let stub = Unimplemented(key: "deviceDirectory")
+
+    func watches() async throws -> Set<DeviceID> {
+        throw stub.failure()
+    }
+}
+
 struct UnimplementedSettingsRepository: SettingsRepository {
     let stub = Unimplemented(key: "settingsRepository")
 

@@ -40,11 +40,13 @@
                 }
             }
             #expect(kinds == [
-                "upNext", "upNext", "logged", "restDay", "restDay", "noProgram", "blockComplete", "loading",
-                "failed", "upNext", "upNext"
+                "upNext", "upNext", "logged", "logged", "restDay", "restDay", "noProgram", "blockComplete",
+                "loading", "failed", "upNext", "upNext"
             ])
             #expect(try TodayPreview.resume.model().card.upNext?.action.action.title == "Resume · 3:00")
             #expect(try TodayPreview.resumeOnRestDay.model().header.title == "Rest day")
+            #expect(try TodayPreview.logged.model().card.logged?.source == nil)
+            #expect(try TodayPreview.loggedOnWatch.model().card.logged?.source == "Logged on Apple Watch")
             #expect(try TodayPreview.mondayVolume.model().stats.volume.delta == "−100%")
             #expect(try TodayPreview.blockComplete.model().stats.sessions.unit == "/0")
         }

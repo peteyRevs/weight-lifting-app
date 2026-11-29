@@ -33,6 +33,18 @@ struct PreviewValueTests {
         }
     }
 
+    @Test("In a preview the device directory is in memory and knows no watch (F19 S9)")
+    func previewDeviceDirectory_knowsNoWatch() async throws {
+        try await withDependencies {
+            $0.context = .preview
+        } operation: {
+            @Dependency(\.deviceDirectory) var devices
+            let watches = try await devices.watches()
+            #expect(devices is InMemoryDeviceDirectory)
+            #expect(watches.isEmpty)
+        }
+    }
+
     @Test("In a preview the workouts' Health statistics are in memory: none stored, none pending (F19 S6b)")
     func previewWorkoutHealth_isEmpty() async throws {
         try await withDependencies {

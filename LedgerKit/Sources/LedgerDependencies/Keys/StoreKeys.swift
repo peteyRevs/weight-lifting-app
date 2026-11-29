@@ -46,6 +46,12 @@ public extension DependencyValues {
         set { self[WorkoutHealthRepositoryKey.self] = newValue }
     }
 
+    /// The devices the database knows by kind: which workouts were started on Apple Watch (F19 S9).
+    var deviceDirectory: any DeviceDirectory {
+        get { self[DeviceDirectoryKey.self] }
+        set { self[DeviceDirectoryKey.self] = newValue }
+    }
+
     /// "Delete all data" over the same stores (F14 S3, ruling A1).
     var dataReset: any DataReset {
         get { self[DataResetKey.self] }
@@ -85,6 +91,16 @@ enum WorkoutHealthRepositoryKey: DependencyKey {
     #if DEBUG
         static var previewValue: any WorkoutHealthRepository {
             PreviewStores.make().workouts
+        }
+    #endif
+}
+
+enum DeviceDirectoryKey: DependencyKey {
+    static let liveValue: any DeviceDirectory = UnimplementedDeviceDirectory()
+    #if DEBUG
+        /// No watch: the preview history was all logged on the phone.
+        static var previewValue: any DeviceDirectory {
+            PreviewStores.make().devices
         }
     #endif
 }

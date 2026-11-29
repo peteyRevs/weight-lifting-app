@@ -57,6 +57,7 @@ final class TodayStore {
     @ObservationIgnored @Dependency(\.exerciseRepository) private var exercises
     @ObservationIgnored @Dependency(\.workoutRepository) private var workouts
     @ObservationIgnored @Dependency(\.statsQueries) private var stats
+    @ObservationIgnored @Dependency(\.deviceDirectory) private var devices
     @ObservationIgnored @Dependency(\.workoutSession) private var session
     @ObservationIgnored @Dependency(\.date) private var date
     @ObservationIgnored @Dependency(\.calendar) private var calendar
@@ -232,7 +233,7 @@ extension TodayStore {
         }
         let staleCount = sources.staleCount
         do {
-            let read = try await TodayHistory.read(ranges, workouts: workouts, stats: stats)
+            let read = try await TodayHistory.read(ranges, workouts: workouts, stats: stats, devices: devices)
             guard !Task.isCancelled else {
                 return nil
             }

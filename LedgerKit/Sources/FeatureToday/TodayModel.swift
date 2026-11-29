@@ -89,6 +89,8 @@ nonisolated extension TodayModel {
         let title: String
         /// "15 of 15 sets · 30,370 lb moved".
         let stats: String
+        /// "Logged on Apple Watch" when the workout started on the watch (F19 criterion 7), else nil.
+        let source: String?
         /// "View session", carrying `.openWorkout`.
         let action: Action
         /// "Next: Friday · UB", "Next: week 2", or nil when the block has no later session.

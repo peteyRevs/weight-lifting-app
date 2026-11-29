@@ -253,3 +253,13 @@ extension UnimplementedStubTests {
         ])
     }
 }
+
+extension UnimplementedStubTests {
+    @Test("The device directory's stub throws from its method (F19 S9)")
+    func deviceDirectory() async {
+        let stub = DeviceDirectoryKey.liveValue
+        await Self.expectUnimplemented("deviceDirectory", [
+            { _ = try await stub.watches() }
+        ])
+    }
+}

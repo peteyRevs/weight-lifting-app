@@ -58,6 +58,7 @@ nonisolated struct TodaySources {
                 weekWorkouts: history.weekWorkouts,
                 recentWorkouts: recentWorkouts,
                 previousWeekVolume: history.previousWeekVolume,
+                watches: history.watches,
                 session: session,
                 now: now,
                 calendar: calendar,
