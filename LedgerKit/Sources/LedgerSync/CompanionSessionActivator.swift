@@ -14,6 +14,10 @@
         public let transport: WatchConnectivityTransport
         /// The companion payloads over `WCSession.default`'s queued calls.
         public let companion: WCCompanionTransport
+        /// Yields once the session has activated, and on the phone whenever the watch's state changes (paired, Ledger
+        /// installed or removed): `ProgramPusher`'s cue to push again (F19 S5). Only the newest waits. One consumer.
+        public let stateChanges: AsyncStream<Void>
+        private let stateSink: AsyncStream<Void>.Continuation
         private let logger = Logger(subsystem: "com.petearevalo.Ledger", category: "sync")
 
         override public convenience init() {
@@ -26,6 +30,7 @@
         init(transport: WatchConnectivityTransport, companion: WCCompanionTransport) {
             self.transport = transport
             self.companion = companion
+            (stateChanges, stateSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
             super.init()
         }
 
@@ -54,6 +59,7 @@
                 logger.info("WCSession activation completed in state \(state.rawValue, privacy: .public)")
             }
             reachabilityChanged(of: session)
+            stateSink.yield()
         }
 
         public func sessionReachabilityDidChange(_ session: WCSession) {
@@ -86,6 +92,11 @@
         }
 
         #if os(iOS)
+            /// The watch was paired or unpaired, or Ledger installed on it or removed.
+            public func sessionWatchStateDidChange(_: WCSession) {
+                stateSink.yield()
+            }
+
             public func sessionDidBecomeInactive(_: WCSession) {
                 logger.info("WCSession became inactive")
             }

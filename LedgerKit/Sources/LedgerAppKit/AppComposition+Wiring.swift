@@ -34,6 +34,31 @@ extension AppComposition {
         await session.connect(transport, clock: environment.syncClock)
     }
 
+    /// Starts the program pusher (F19 S5), once, over the open database and the environment's companion transport,
+    /// from `resume(in:)` after the companion session is activated; without a transport, or before the database opens,
+    /// nothing. The phone alone pushes: the watch's composition has no pusher.
+    func startProgramPusher() {
+        guard programPusher == nil, let stores, let transport = environment.companionTransport else {
+            return
+        }
+        let pusher = ProgramPusher(
+            stores: ProgramPusher.Stores(
+                programs: stores.programs,
+                settings: stores.settings,
+                exercises: stores.exercises,
+                workouts: stores.workouts,
+                stats: stores.stats,
+                companion: stores.companion
+            ),
+            transport: transport,
+            device: stores.deviceID,
+            now: environment.now,
+            calendar: .autoupdatingCurrent
+        )
+        let triggers = environment.companionTriggers
+        programPusher = Task { await pusher.run(triggers: triggers) }
+    }
+
     /// Binds the six stores, this device's id, the live workout's host, the haptics its cover plays and the
     /// announcements it makes (F10 S6, S7), the health store (F16 S3a), the live connection (F17 S7b) and the
     /// companion transport (F19); binds nothing until the database is open. The app binds once, process-wide, through

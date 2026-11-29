@@ -48,6 +48,34 @@ struct LiveSyncWiringTests {
         #expect(bound as? FakeCompanionTransport === companion)
     }
 
+    @Test("F19 S5: resuming starts the program pusher once, which sends the watch a context of what the phone holds")
+    func resume_startsTheProgramPusher() async {
+        let harness = Harness()
+        defer { harness.remove() }
+        let network = FakeCompanionNetwork()
+        let composition = harness.composition(companionTransport: network.phone)
+        composition.boot()
+        #expect(composition.programPusher == nil)
+        await composition.resume(in: .active)
+        let pusher = composition.programPusher
+        await composition.resume(in: .active)
+        #expect(pusher != nil && composition.programPusher == pusher)
+        var contexts = network.watch.receivedContext.makeAsyncIterator()
+        let context = await contexts.next()
+        #expect(context?.programID == nil && context?.settings == WatchSettings(composition.settings))
+        composition.programPusher?.cancel()
+        await composition.programPusher?.value
+    }
+
+    @Test("Without a companion transport no program pusher starts")
+    func resume_noCompanionTransport_noPusher() async {
+        let harness = Harness()
+        defer { harness.remove() }
+        let composition = harness.booted()
+        await composition.resume(in: .active)
+        #expect(composition.programPusher == nil)
+    }
+
     @Test("Resuming connects the host: an own envelope reaches the watch, and liveConnection is the transport")
     func resume_connectsTheHost() async throws {
         let harness = Harness()

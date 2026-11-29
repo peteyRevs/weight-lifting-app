@@ -35,6 +35,8 @@ public final class AppComposition {
     var transport: CompositeTransport?
     /// Runs `transport` for the app's life, once the host is connected to it (`connectLiveSync()`).
     var liveSync: Task<Void, Never>?
+    /// Runs the program pusher for the app's life, once the companion session is activated (`startProgramPusher()`).
+    var programPusher: Task<Void, Never>?
     private var isCompanionActive = false
     #if DEBUG
         /// Whether `saveUITestProgramIfAsked()` has run in this process: it runs once.
@@ -142,6 +144,7 @@ public final class AppComposition {
             isCompanionActive = true
             environment.activateCompanionSession()
         }
+        startProgramPusher()
     }
 
     /// What onboarding's "Retry" awaits before it saves again (F08, ruling O13): the database half of the launch
@@ -235,22 +238,28 @@ extension AppComposition {
         var watchConnectivity: (any LiveWorkoutTransport)?
         /// The companion payloads over WatchConnectivity (the activator's `companion`, F19); nil binds none.
         var companionTransport: (any CompanionTransport)?
+        /// What makes the program pusher push again besides the stores' changes (F19 S5): the session's state changes
+        /// and the day's.
+        var companionTriggers: [AsyncStream<Void>] = []
         /// The live transports' and the host's timers.
         var syncClock: any Clock<Duration> = ContinuousClock()
 
         static func live(arguments: [String]) -> Environment {
             let launchLogger = LedgerLogger(category: "launch")
             let health = liveHealth()
+            let isUITest = arguments.contains("-LEDGER_UITEST")
             #if canImport(WatchConnectivity)
                 let activator = CompanionSessionActivator()
                 let liveChannel: (any LiveWorkoutTransport)? = activator.transport
-                let companion: (any CompanionTransport)? = activator.companion
+                // A UI test's app never sends to a real watch: no transport, so no pusher, and the key keeps its stub,
+                // which reads as unpaired (F19 S5).
+                let (companion, triggers): ((any CompanionTransport)?, [AsyncStream<Void>]) =
+                    (isUITest ? nil : activator.companion, [activator.stateChanges, ProgramPusher.dayChanges()])
             #else
                 let liveChannel: (any LiveWorkoutTransport)? = nil
-                let companion: (any CompanionTransport)? = nil
+                let (companion, triggers): ((any CompanionTransport)?, [AsyncStream<Void>]) = (nil, [])
             #endif
             let offset = UITestClock.liveOffset(arguments: arguments)
-            let isUITest = arguments.contains("-LEDGER_UITEST")
             return Environment(
                 databaseURL: isUITest
                     ? URL.temporaryDirectory.appending(path: "LedgerUITest-\(UUID().uuidString)/ledger.sqlite")
@@ -275,7 +284,8 @@ extension AppComposition {
                 colorScheme: UITestAppearance.liveColorScheme(arguments: arguments),
                 makeHealthStore: health.makeStore,
                 watchConnectivity: liveChannel,
-                companionTransport: companion
+                companionTransport: companion,
+                companionTriggers: triggers
             )
         }
     }
