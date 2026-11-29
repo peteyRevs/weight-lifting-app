@@ -37,6 +37,13 @@ public extension LocalWorkoutSessionActor {
 }
 
 extension LocalWorkoutSessionActor {
+    /// An end that is stored in the log of `live` and not yet complete (`complete(_:)`), with the haptics
+    /// its update will carry.
+    struct Ending {
+        let state: WorkoutState
+        let haptics: [Haptic]
+    }
+
     private func recover() async throws -> WorkoutState? {
         if let failure = try await reconcile().first {
             throw failure
@@ -166,6 +173,9 @@ extension LocalWorkoutSessionActor {
     /// The host never materialises or compacts a log that holds rows this version cannot read
     /// (`WorkoutEventStore.unreadableCount(for:)`): a finished one throws `incompleteLog`, and a discarded
     /// one, which is over all the same, keeps its log for a version that can.
+    ///
+    /// On the phone, a workout the watch took part in is archived first (`archived(_:)`, F19 S6a), and what is
+    /// saved is its log joined with the watch's record when that came first.
     func complete(_ ended: WorkoutState) async throws {
         guard try await events.unreadableCount(for: ended.id) == 0 else {
             guard ended.phase == .discarded else {
@@ -174,9 +184,10 @@ extension LocalWorkoutSessionActor {
             logger.notice("Log \(ended.id.rawValue, privacy: .public) is discarded but incomplete; kept")
             return
         }
-        if ended.phase == .finished {
-            let slots = try await slotUpdates(for: ended)
-            let isDropped = try await workouts.materialize(ended, slotUpdates: slots, droppingLog: true)
+        let saving = try await archived(ended)
+        if saving.phase == .finished {
+            let slots = try await slotUpdates(for: saving)
+            let isDropped = try await workouts.materialize(saving, slotUpdates: slots, droppingLog: true)
             if isDropped, await holdsNoLog(of: ended.id) {
                 return
             }
@@ -204,26 +215,12 @@ extension LocalWorkoutSessionActor {
         return false
     }
 
-    /// Rule 13: the misses the workout leaves on its program's slots (`MissTracking`), on the program as it is
-    /// stored now, so that misses recorded since the workout started are kept. None for an ad-hoc workout, or
-    /// when the active program is not the workout's.
+    /// Rule 13: the misses the workout leaves on its program's slots (`MissTracking.slotUpdates(for:in:)`), on the
+    /// program as it is stored now. An ad-hoc workout reads no program.
     private func slotUpdates(for workout: WorkoutState) async throws -> [Slot] {
-        guard let source = workout.source,
-              let program = try await programs.active(),
-              program.id == source.programID
-        else {
+        guard workout.source != nil else {
             return []
         }
-        let slots = program.days.flatMap(\.slots)
-        return workout.exercises.compactMap { exercise in
-            slots.first { $0.id == exercise.slotID }.map { slot in
-                MissTracking.update(
-                    slot: slot,
-                    exercise: exercise,
-                    weekIndex: source.weekIndex,
-                    isDeload: workout.isDeload
-                )
-            }
-        }
+        return try await MissTracking.slotUpdates(for: workout, in: programs.active())
     }
 }

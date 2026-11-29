@@ -26,18 +26,13 @@ import os
 /// an append, the host no longer knows what it holds: the next call reads the store again before it acts
 /// (`ready()`).
 public actor LocalWorkoutSessionActor: WorkoutSessionClient {
-    /// An end that is stored in the log of `live` and not yet complete (`complete(_:)`), with the haptics
-    /// its update will carry.
-    struct Ending {
-        let state: WorkoutState
-        let haptics: [Haptic]
-    }
-
     let events: any WorkoutEventStore
     let workouts: any WorkoutRepository
     let programs: any ProgramRepository
     let device: DeviceID
     let notifications: (any NotificationsClient)?
+    /// The phone's archive of the workouts the watch took part in (F19 S6a, `archived(_:)`); nil keeps none.
+    let companion: (any CompanionStore)?
     let logger = Logger(subsystem: "com.petearevalo.Ledger", category: "sync")
     let now: @Sendable () -> Date
 
@@ -66,6 +61,7 @@ public actor LocalWorkoutSessionActor: WorkoutSessionClient {
     /// - Parameters:
     ///   - device: this install's device, which every envelope the host creates names.
     ///   - notifications: what schedules and cancels the rest-over notification; nil runs neither.
+    ///   - companion: the phone's archive of workouts the watch took part in (F19 S6a); nil, the watch's, keeps none.
     ///   - now: the injected date, read once for each envelope's stamp.
     public init(
         events: any WorkoutEventStore,
@@ -73,9 +69,11 @@ public actor LocalWorkoutSessionActor: WorkoutSessionClient {
         programs: any ProgramRepository,
         device: DeviceID,
         notifications: (any NotificationsClient)? = nil,
+        companion: (any CompanionStore)? = nil,
         now: @escaping @Sendable () -> Date
     ) {
         self.notifications = notifications
+        self.companion = companion
         self.events = events
         self.workouts = workouts
         self.programs = programs

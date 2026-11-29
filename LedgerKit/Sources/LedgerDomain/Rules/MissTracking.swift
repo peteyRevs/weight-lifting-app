@@ -23,6 +23,21 @@ public enum MissTracking {
         return updated
     }
 
+    /// Rule 13 for a whole workout: each slot of `program` an exercise of `workout` came from, with its misses
+    /// updated (`update(slot:exercise:weekIndex:isDeload:)`). None for an ad-hoc workout, or when `program` is not
+    /// the workout's. Pass the program as stored now, so misses recorded since the workout started are kept.
+    public static func slotUpdates(for workout: WorkoutState, in program: Program?) -> [Slot] {
+        guard let source = workout.source, let program, program.id == source.programID else {
+            return []
+        }
+        let slots = program.days.flatMap(\.slots)
+        return workout.exercises.compactMap { exercise in
+            slots.first { $0.id == exercise.slotID }.map { slot in
+                update(slot: slot, exercise: exercise, weekIndex: source.weekIndex, isDeload: workout.isDeload)
+            }
+        }
+    }
+
     /// Decision #18: skipping a whole week counts as a miss for every slot, so every load holds.
     /// A skipped deload week is not a miss (decision #5: deload weeks never count as misses).
     /// Weeks outside the block leave the program unchanged.
