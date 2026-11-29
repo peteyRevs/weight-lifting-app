@@ -67,13 +67,14 @@ struct LiveSyncWiringTests {
         await composition.programPusher?.value
     }
 
-    @Test("Without a companion transport no program pusher starts")
+    @Test("Without a companion transport no program pusher or workout pull-back starts")
     func resume_noCompanionTransport_noPusher() async {
         let harness = Harness()
         defer { harness.remove() }
         let composition = harness.booted()
         await composition.resume(in: .active)
         #expect(composition.programPusher == nil)
+        #expect(composition.workoutPullback == nil)
     }
 
     @Test("Resuming connects the host: an own envelope reaches the watch, and liveConnection is the transport")

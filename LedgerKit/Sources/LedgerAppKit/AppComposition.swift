@@ -37,6 +37,8 @@ public final class AppComposition {
     var liveSync: Task<Void, Never>?
     /// Runs the program pusher for the app's life, once the companion session is activated (`startProgramPusher()`).
     var programPusher: Task<Void, Never>?
+    /// Takes in the watch's finished workouts for the app's life, started with the pusher (`startWorkoutPullback()`).
+    var workoutPullback: Task<Void, Never>?
     private var isCompanionActive = false
     #if DEBUG
         /// Whether `saveUITestProgramIfAsked()` has run in this process: it runs once.
@@ -59,6 +61,7 @@ public final class AppComposition {
             workouts: stores.workouts,
             programs: stores.programs,
             device: stores.deviceID,
+            companion: stores.companion,
             now: environment.now
         )
         session = host
@@ -145,6 +148,7 @@ public final class AppComposition {
             environment.activateCompanionSession()
         }
         startProgramPusher()
+        startWorkoutPullback()
     }
 
     /// What onboarding's "Retry" awaits before it saves again (F08, ruling O13): the database half of the launch

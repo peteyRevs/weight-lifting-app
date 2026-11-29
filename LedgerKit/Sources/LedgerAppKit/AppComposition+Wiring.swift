@@ -59,6 +59,27 @@ extension AppComposition {
         programPusher = Task { await pusher.run(triggers: triggers) }
     }
 
+    /// Starts the workout pull-back (F19 S6a), once, as `startProgramPusher()` starts the pusher: it takes in each
+    /// workout the watch finished, and the pusher's next pass acknowledges it. Without a transport, nothing.
+    func startWorkoutPullback() {
+        guard workoutPullback == nil, let stores, let transport = environment.companionTransport else {
+            return
+        }
+        let now = environment.now
+        let pullback = WorkoutPullback(
+            stores: WorkoutPullback.Stores(
+                workouts: stores.workouts,
+                programs: stores.programs,
+                companion: stores.companion
+            ),
+            transport: transport,
+            device: stores.deviceID,
+            recordPeer: { watch in try LocalDevice.recordPeer(watch, kind: .watch, in: stores.queue, now: now()) },
+            now: now
+        )
+        workoutPullback = Task { await pullback.run() }
+    }
+
     /// Binds the six stores, this device's id, the live workout's host, the haptics its cover plays and the
     /// announcements it makes (F10 S6, S7), the health store (F16 S3a), the live connection (F17 S7b) and the
     /// companion transport (F19); binds nothing until the database is open. The app binds once, process-wide, through
