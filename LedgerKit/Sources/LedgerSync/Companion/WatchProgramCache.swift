@@ -8,7 +8,7 @@ import os
 /// phone sends again what the watch lost. One loop handles one arrival at a time.
 /// - **A context** applies only when it supersedes the held one (`CompanionContext.supersedes`). Its settings are
 ///   saved with `save`, never `switchUnits`: the file brings the program already converted, so the watch converts
-///   no stored weight.
+///   no stored weight. Once it is stored, `applied` is called: the outbox's cue to compact what it acknowledges (S7b).
 /// - **A program file** saves its custom exercises first (a slot naming an unstored exercise is refused), then the
 ///   program, active, the phone's "Last" lines (`CompanionStatsQueries` reads them), then the SHA-256 of its
 ///   canonical `CompanionCodec` bytes, as the phone computes it. One with the held digest is not saved again.
@@ -27,6 +27,7 @@ public actor WatchProgramCache {
     private let companion: any CompanionStore
     private let transport: any CompanionTransport
     private let newID: @Sendable () -> UUID
+    private let applied: @Sendable () -> Void
     private let log: @Sendable (String) -> Void
 
     /// A cache in these stores of what arrives over `transport`, its reports' ids from `newID`.
@@ -37,8 +38,10 @@ public actor WatchProgramCache {
         companion: any CompanionStore,
         transport: any CompanionTransport,
         newID: @escaping @Sendable () -> UUID,
+        applied: @escaping @Sendable () -> Void = {},
         log: @escaping @Sendable (String) -> Void = WatchProgramCache.notice
     ) {
+        self.applied = applied
         (self.programs, self.settings, self.exercises, self.companion) = (programs, settings, exercises, companion)
         self.transport = transport
         self.newID = newID
@@ -111,6 +114,7 @@ public actor WatchProgramCache {
         }
         state.context = context
         try await companion.saveState(state)
+        applied()
     }
 
     /// A program file's contents, whose bytes' SHA-256 is `digest`.

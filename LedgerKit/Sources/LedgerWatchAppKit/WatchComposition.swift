@@ -41,8 +41,10 @@ public final class WatchComposition {
     /// Runs the transport, the health events' broadcast, the Health session and the phone-start rule, for the app's
     /// life.
     private var liveSync: Task<Void, Never>?
-    /// Runs the program cache for the app's life, once the database has been resumed (`startProgramCache()`, F19).
-    var programCache: Task<Void, Never>?
+    /// What the Health session notes for the outbox (F19 S7b): the stream `startCompanionSync()` hands it.
+    private(set) var healthNotes: AsyncStream<WorkoutHealthNote>?
+    /// Runs the program cache and the outbox for the app's life, from `resume(in:)` (`startCompanionSync()`, F19).
+    var companionSync: Task<Void, Never>?
     private var isCompanionActive = false
     /// Whether `saveUITestProgramIfAsked()` has saved, or failed for good: it runs once.
     var isUITestProgramDone = false
@@ -54,17 +56,18 @@ public final class WatchComposition {
     /// The database is open: builds the host and the transport over its stores and, in the app, binds the keys.
     private func opened(_ stores: LedgerStores) {
         session = LocalWorkoutSessionActor(
-            events: stores.events,
-            workouts: stores.workouts,
-            programs: stores.programs,
-            device: stores.deviceID,
+            events: stores.events, workouts: stores.workouts, programs: stores.programs, device: stores.deviceID,
+            // The outbox's rows (F19 S7b): every ended workout, while there is a phone to send them to.
+            companion: environment.companionTransport == nil ? nil : stores.companion, archivesEveryWorkout: true,
             now: environment.now
         )
         if let session, let healthStore = environment.healthStore {
             healthEvents = HealthEventBroadcast(healthStore.events)
+            let (notes, note) = AsyncStream<WorkoutHealthNote>.makeStream()
+            healthNotes = notes
             health = WatchHealthSession(
                 health: healthStore, workouts: session, programs: stores.programs,
-                logger: environment.logger.category("health")
+                logger: environment.logger.category("health"), note: { note.yield($0) }
             )
         }
         if let healthStore = environment.healthStore, let watchConnectivity = environment.watchConnectivity {
@@ -129,7 +132,7 @@ public final class WatchComposition {
         }
         await database.resume(isForeground: phase == .active)
         await saveUITestProgramIfAsked()
-        startProgramCache()
+        startCompanionSync()
         await connectLiveSync()
         if !isCompanionActive {
             environment.record(.began(.activateCompanionSession))
