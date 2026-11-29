@@ -42,6 +42,21 @@ struct WatchProgramCacheTests {
         #expect(try await stores.settings.load().units == .lb)
     }
 
+    @Test("F19 S7b: each context stored cues the outbox once; one not applied cues nothing")
+    func context_appliedCuesTheOutbox() async {
+        let (cues, cue) = AsyncStream<Void>.makeStream()
+        let cueing = WatchProgramCache(
+            programs: stores.programs, settings: stores.settings, exercises: stores.exercises,
+            companion: stores.companion, transport: network.watch, newID: { EventBuilders.uuid(0xAB) },
+            applied: { cue.yield() }, log: { _ in }
+        )
+        await cueing.handle(.context(Self.context(4, units: .lb)))
+        await cueing.handle(.context(Self.context(3, units: .lb)))
+        await cueing.handle(.context(Self.context(5, units: .lb)))
+        cue.finish()
+        #expect(await cues.reduce(0) { count, _ in count + 1 } == 2)
+    }
+
     @Test("Criterion 10: a context's settings are saved over the watch's own, and no stored weight is converted")
     func context_settingsSavedWithoutConverting() async throws {
         let rig = try Self(programs: [Fixtures.seedProgram()])

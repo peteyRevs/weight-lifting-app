@@ -11,20 +11,22 @@ struct LocalWorkoutSessionActorArchiveTests {
     static let workout = EventBuilders.seedSession()
     static let watch = EventBuilders.watch
 
-    /// A phone host with a companion store, over in-memory stores behind a probe.
+    /// A phone host with a companion store, over in-memory stores behind a probe; or the watch's, which archives
+    /// every workout (F19 S7b).
     struct Rig {
         let stores = InMemoryStores()
         let probed: ProbedStores
         let host: LocalWorkoutSessionActor
 
-        init() {
+        init(onTheWatch: Bool = false) {
             probed = ProbedStores(events: stores.events, workouts: stores.workouts, programs: stores.programs)
             host = LocalWorkoutSessionActor(
                 events: probed.events,
                 workouts: probed.workouts,
                 programs: probed.programs,
-                device: EventBuilders.phone,
+                device: onTheWatch ? EventBuilders.watch : EventBuilders.phone,
                 companion: stores.companion,
+                archivesEveryWorkout: onTheWatch,
                 now: { EventBuilders.start }
             )
         }
@@ -123,5 +125,19 @@ struct LocalWorkoutSessionActorArchiveTests {
         _ = try await rig.host.finish(endedAt: EventBuilders.start.addingTimeInterval(60))
         #expect(try await rig.stores.workouts.workout(id: Self.workout.id)?.doneSets == 1)
         #expect(try await rig.rows() == [record])
+    }
+
+    @Test("F19 S7b: the watch archives every workout it ends, finished or discarded, as its own record")
+    func watch_archivesEveryWorkout() async throws {
+        let rig = Rig(onTheWatch: true)
+        try await rig.host.start(Self.workout)
+        _ = try await rig.host.finish(endedAt: EventBuilders.start.addingTimeInterval(60))
+        let other = EventBuilders.session(EventBuilders.seedExercises, id: WorkoutID(EventBuilders.uuid(0x57B)))
+        try await rig.host.start(other)
+        try await rig.host.discard(endedAt: EventBuilders.start.addingTimeInterval(90))
+        let rows = try await rig.rows()
+        #expect(Set(rows.map(\.workoutID)) == [Self.workout.id, other.id])
+        #expect(rows.allSatisfy { $0.device == Self.watch && $0.log.count == 2 && $0.healthKitUUID == nil })
+        #expect(try await rig.stores.workouts.workout(id: Self.workout.id) != nil)
     }
 }

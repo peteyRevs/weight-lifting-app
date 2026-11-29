@@ -33,6 +33,8 @@ public actor LocalWorkoutSessionActor: WorkoutSessionClient {
     let notifications: (any NotificationsClient)?
     /// The phone's archive of the workouts the watch took part in (F19 S6a, `archived(_:)`); nil keeps none.
     let companion: (any CompanionStore)?
+    /// Whether `archived(_:)` keeps every ended workout, the watch's case, not only those another device took part in.
+    let archivesEveryWorkout: Bool
     let logger = Logger(subsystem: "com.petearevalo.Ledger", category: "sync")
     let now: @Sendable () -> Date
 
@@ -61,7 +63,8 @@ public actor LocalWorkoutSessionActor: WorkoutSessionClient {
     /// - Parameters:
     ///   - device: this install's device, which every envelope the host creates names.
     ///   - notifications: what schedules and cancels the rest-over notification; nil runs neither.
-    ///   - companion: the phone's archive of workouts the watch took part in (F19 S6a); nil, the watch's, keeps none.
+    ///   - companion: the phone's archive of workouts the watch took part in (F19 S6a), or with `archivesEveryWorkout`
+    ///     the watch's outbox of every ended workout (S7b); nil keeps none.
     ///   - now: the injected date, read once for each envelope's stamp.
     public init(
         events: any WorkoutEventStore,
@@ -70,15 +73,14 @@ public actor LocalWorkoutSessionActor: WorkoutSessionClient {
         device: DeviceID,
         notifications: (any NotificationsClient)? = nil,
         companion: (any CompanionStore)? = nil,
+        archivesEveryWorkout: Bool = false,
         now: @escaping @Sendable () -> Date
     ) {
         self.notifications = notifications
-        self.companion = companion
+        (self.companion, self.archivesEveryWorkout) = (companion, archivesEveryWorkout)
         self.events = events
-        self.workouts = workouts
-        self.programs = programs
-        self.device = device
-        self.now = now
+        (self.workouts, self.programs) = (workouts, programs)
+        (self.device, self.now) = (device, now)
     }
 
     deinit {

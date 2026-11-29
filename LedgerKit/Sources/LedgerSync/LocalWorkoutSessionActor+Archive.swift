@@ -6,8 +6,9 @@ import LedgerDomain
 /// rather than replacing what the phone logged (`WorkoutPullback`).
 extension LocalWorkoutSessionActor {
     /// Archives the log of `ended` and returns the workout to save, before its save drops the log:
-    /// - with no companion store, or when no other device took part (`hasWatchParticipant(_:)`), nothing is
-    ///   archived and `ended` is saved, as before F19;
+    /// - with no companion store, or when no other device took part (`hasWatchParticipant(_:)`) and the host does
+    ///   not archive every workout (the watch's outbox does, F19 S7b), nothing is archived and `ended` is saved, as
+    ///   before F19;
     /// - otherwise the stored row becomes the union of this log and the row's (`WorkoutReconciler.merge`). A row
     ///   the watch's record made keeps its device and HealthKit UUID, so its acknowledgement stands; without one
     ///   the row is the phone's own. When the watch's record came first, the workout saved is what the union
@@ -16,7 +17,10 @@ extension LocalWorkoutSessionActor {
     /// A row that cannot be merged (`MergeError`) is left as it is and `ended` is saved. A store that fails
     /// throws: the log is kept, and the end is retried as any failed save is.
     func archived(_ ended: WorkoutState) async throws -> WorkoutState {
-        guard let companion, await hasWatchParticipant(ended.id) else {
+        guard let companion else {
+            return ended
+        }
+        if !archivesEveryWorkout, await !hasWatchParticipant(ended.id) {
             return ended
         }
         let own = try await events.envelopes(for: ended.id)

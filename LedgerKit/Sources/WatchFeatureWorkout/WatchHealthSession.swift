@@ -35,12 +35,15 @@ nonisolated struct WatchHealth: Equatable, Sendable {
 /// - Another live workout in place of the session's (a double start's winner, F17 S5b) keeps the session: it is the
 ///   winner's now, and the loser writes nothing to Health.
 /// - Another app's workout ending ours (`.anotherWorkoutSessionStarted`) leaves the workout logging, with no session.
+/// - Each workout it sees live is noted `.following`, once, and `.settled` once Health is done with it: at its end, or
+///   when another live workout replaces it (`WorkoutHealthNote`, F19 S7b). The outbox holds its record until then.
 /// - A recovery the delegate made (`handleActiveWorkoutRecovery()`, criterion 13) gives the live workout its session.
 public actor WatchHealthSession {
     private let health: any HealthStore
     private let workouts: any WorkoutSessionClient
     private let programs: any ProgramRepository
     private let logger: LedgerLogger
+    private let note: @Sendable (WorkoutHealthNote) -> Void
     private var state = WatchHealth()
     private var readers: [AsyncStream<WatchHealth>.Continuation] = []
     /// The live workout as last heard.
@@ -51,13 +54,17 @@ public actor WatchHealthSession {
     private var starting: WorkoutID?
     /// Every workout a session was started for, whatever came of it: none is started twice.
     private var begun: Set<WorkoutID> = []
+    /// The workout last noted `.following`.
+    private var followed: WorkoutID?
 
     public init(
         health: any HealthStore,
         workouts: any WorkoutSessionClient,
         programs: any ProgramRepository,
-        logger: LedgerLogger
+        logger: LedgerLogger,
+        note: @escaping @Sendable (WorkoutHealthNote) -> Void = { _ in }
     ) {
+        self.note = note
         self.health = health
         self.workouts = workouts
         self.programs = programs
@@ -106,6 +113,16 @@ public actor WatchHealthSession {
         guard let workout else {
             return
         }
+        if workout.phase == .live, followed != workout.id {
+            // A double start's loser replaced by its winner never ends here: Health is done with it.
+            if let replaced = followed {
+                note(.settled(replaced, healthKitUUID: nil))
+            }
+            followed = workout.id
+            note(.following(workout.id))
+        } else if workout.phase != .live, followed == workout.id {
+            followed = nil
+        }
         switch workout.phase {
         case .live where owner != nil && owner != workout.id:
             hand(to: workout.id)
@@ -115,6 +132,8 @@ public actor WatchHealthSession {
             await end(workout)
         case .discarded where owner == workout.id:
             await discard(workout)
+        case .finished, .discarded:
+            note(.settled(workout.id, healthKitUUID: nil))
         default:
             break
         }
@@ -186,18 +205,21 @@ private extension WatchHealthSession {
         do {
             let record = try await health.endSession(metadata: metadata, at: workout.endedAt ?? workout.startedAt)
             change { $0.saved = WatchHealth.Saved(workout: workout.id, record: record) }
+            note(.settled(workout.id, healthKitUUID: record.healthKitUUID))
         } catch {
             logger.log.error("The workout was not saved to Health: \(String(describing: error), privacy: .public)")
+            note(.settled(workout.id, healthKitUUID: nil))
         }
     }
 
-    func discard(_: WorkoutState) async {
+    func discard(_ workout: WorkoutState) async {
         hand(to: nil)
         do {
             try await health.discardSession()
         } catch {
             logger.log.error("The workout session was not discarded: \(String(describing: error), privacy: .public)")
         }
+        note(.settled(workout.id, healthKitUUID: nil))
     }
 
     /// Makes the session `workout`'s, or nobody's; a session that stops shows no heart rate.

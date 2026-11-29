@@ -52,9 +52,9 @@ struct LiveSyncWiringTests {
         let composition = harness.composition(companionTransport: network.watch, companionTriggers: [activations])
         composition.boot()
         await composition.resume(in: .active)
-        let cache = composition.programCache
+        let cache = composition.companionSync
         await composition.resume(in: .active)
-        #expect(cache != nil && composition.programCache == cache)
+        #expect(cache != nil && composition.companionSync == cache)
         var reports = network.phone.receivedReports.makeAsyncIterator()
         #expect(await reports.next()?.programFileSHA256 == nil)
         activated.yield()
@@ -67,8 +67,8 @@ struct LiveSyncWiringTests {
             return stats
         }
         #expect(stats is CompanionStatsQueries)
-        composition.programCache?.cancel()
-        await composition.programCache?.value
+        composition.companionSync?.cancel()
+        await composition.companionSync?.value
     }
 
     @Test("Without a companion transport no program cache starts")
@@ -77,7 +77,7 @@ struct LiveSyncWiringTests {
         defer { harness.remove() }
         let composition = harness.booted()
         await composition.resume(in: .active)
-        #expect(composition.programCache == nil)
+        #expect(composition.companionSync == nil)
     }
 
     @Test("Resuming builds and binds the host and connects it: an own envelope reaches the phone")
@@ -183,5 +183,32 @@ extension LiveSyncWiringTests {
         for haptic in Haptic.allCases {
             await haptics.play(haptic)
         }
+    }
+}
+
+extension LiveSyncWiringTests {
+    @Test("F19 S7b: a workout finished on the watch goes to the phone with its Health UUID, and again at an activation")
+    func resume_startsTheOutbox() async throws {
+        let harness = Harness()
+        defer { harness.remove() }
+        let network = FakeCompanionNetwork()
+        let (activations, activated) = AsyncStream<Void>.makeStream()
+        let composition = harness.composition(
+            healthStore: FakeHealthStore(authorization: .authorized), watchConnectivity: FakeLiveWorkoutTransport(),
+            companionTransport: network.watch, companionTriggers: [activations]
+        )
+        composition.boot()
+        await composition.resume(in: .active)
+        let session = try #require(composition.session)
+        var records = network.phone.receivedRecords.makeAsyncIterator()
+        let workout = try EventBuilders.seedSession()
+        try await session.start(workout)
+        _ = try await session.finish(endedAt: workout.startedAt.addingTimeInterval(60))
+        let sent = await records.next()
+        #expect(sent?.workoutID == workout.id && sent?.healthKitUUID == Fixtures.uuid(7001))
+        activated.yield()
+        #expect(await records.next()?.workoutID == workout.id)
+        composition.companionSync?.cancel()
+        await composition.companionSync?.value
     }
 }
