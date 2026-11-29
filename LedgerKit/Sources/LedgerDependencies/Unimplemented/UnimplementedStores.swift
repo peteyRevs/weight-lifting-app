@@ -108,6 +108,22 @@ struct UnimplementedWorkoutRepository: WorkoutRepository {
     }
 }
 
+struct UnimplementedWorkoutHealthRepository: WorkoutHealthRepository {
+    let stub = Unimplemented(key: "workoutHealthRepository")
+
+    func saveHealth(_: WorkoutHealth, of _: WorkoutID) async throws {
+        throw stub.failure()
+    }
+
+    func health(of _: WorkoutID) async throws -> WorkoutHealth? {
+        throw stub.failure()
+    }
+
+    func pendingHealth() async throws -> [PendingHealth] {
+        throw stub.failure()
+    }
+}
+
 struct UnimplementedSettingsRepository: SettingsRepository {
     let stub = Unimplemented(key: "settingsRepository")
 

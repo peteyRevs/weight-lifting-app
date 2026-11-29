@@ -40,6 +40,12 @@ public extension DependencyValues {
         set { self[StatsQueriesKey.self] = newValue }
     }
 
+    /// HealthKit's statistics of the finished workouts, beside the workouts they belong to (F19 S6b).
+    var workoutHealthRepository: any WorkoutHealthRepository {
+        get { self[WorkoutHealthRepositoryKey.self] }
+        set { self[WorkoutHealthRepositoryKey.self] = newValue }
+    }
+
     /// "Delete all data" over the same stores (F14 S3, ruling A1).
     var dataReset: any DataReset {
         get { self[DataResetKey.self] }
@@ -69,6 +75,15 @@ enum WorkoutRepositoryKey: DependencyKey {
     static let liveValue: any WorkoutRepository = UnimplementedWorkoutRepository()
     #if DEBUG
         static var previewValue: any WorkoutRepository {
+            PreviewStores.make().workouts
+        }
+    #endif
+}
+
+enum WorkoutHealthRepositoryKey: DependencyKey {
+    static let liveValue: any WorkoutHealthRepository = UnimplementedWorkoutHealthRepository()
+    #if DEBUG
+        static var previewValue: any WorkoutHealthRepository {
             PreviewStores.make().workouts
         }
     #endif

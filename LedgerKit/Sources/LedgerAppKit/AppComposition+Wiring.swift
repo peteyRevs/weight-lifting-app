@@ -34,6 +34,14 @@ extension AppComposition {
         await session.connect(transport, clock: environment.syncClock)
     }
 
+    /// The companion's tasks, from `resume(in:)` once the companion session is activated: the pusher, then the Health
+    /// retry (`isForeground` asks a running one for a pass), then the pull-back, which marks both.
+    func startCompanion(isForeground: Bool) {
+        startProgramPusher()
+        startHealthRetry(isForeground: isForeground)
+        startWorkoutPullback()
+    }
+
     /// Starts the program pusher (F19 S5), once, over the open database and the environment's companion transport,
     /// from `resume(in:)` after the companion session is activated; without a transport, or before the database opens,
     /// nothing. The phone alone pushes: the watch's composition has no pusher.
@@ -60,14 +68,16 @@ extension AppComposition {
     }
 
     /// Starts the workout pull-back (F19 S6a), once, as `startProgramPusher()` starts the pusher: it takes in each
-    /// workout the watch finished and marks the pusher (`workoutsTaken`), whose next pass acknowledges it. Without a
-    /// transport, nothing.
+    /// workout the watch finished and marks the pusher (`workoutsTaken`), whose next pass acknowledges it, and the
+    /// Health retry, started just before it, whose next pass reads the workout's statistics. Without a transport,
+    /// nothing.
     func startWorkoutPullback() {
         guard workoutPullback == nil, let stores, let transport = environment.companionTransport else {
             return
         }
         let now = environment.now
         let marks = workoutsTaken.continuation
+        let retries = healthRetry?.requests
         let pullback = WorkoutPullback(
             stores: WorkoutPullback.Stores(
                 workouts: stores.workouts,
@@ -78,15 +88,39 @@ extension AppComposition {
             device: stores.deviceID,
             recordPeer: { watch in try LocalDevice.recordPeer(watch, kind: .watch, in: stores.queue, now: now()) },
             now: now,
-            taken: { marks.yield() }
+            taken: {
+                marks.yield()
+                retries?.yield()
+            }
         )
         workoutPullback = Task { await pullback.run() }
     }
 
-    /// Binds the six stores, this device's id, the live workout's host, the haptics its cover plays and the
-    /// announcements it makes (F10 S6, S7), the health store (F16 S3a), the live connection (F17 S7b) and the
-    /// companion transport (F19); binds nothing until the database is open. The app binds once, process-wide, through
-    /// `prepareDependencies`; the logger and the other device keys keep their live values (stubs until F20–F23).
+    /// Starts the Health statistics retry (F19 S6b), once, over the open database and the health store, beside the
+    /// pull-back whose workouts it fills in: its first pass is the launch's. Once it runs, a call `isForeground`
+    /// asks it for another pass, as does each record the pull-back takes. Its requests keep only the newest, so a
+    /// burst costs one pass. Without a companion transport (a UI test's app) or a health store, nothing: no watch
+    /// workout can arrive to wait on Health.
+    func startHealthRetry(isForeground: Bool) {
+        if let healthRetry {
+            if isForeground {
+                healthRetry.requests.yield()
+            }
+            return
+        }
+        guard let stores, let healthStore, environment.companionTransport != nil else {
+            return
+        }
+        let retry = HealthStatsRetry(repository: stores.workouts, health: healthStore, now: environment.now)
+        let (requests, request) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        healthRetry = (Task { await retry.run(requests: requests) }, request)
+    }
+
+    /// Binds the six stores (the workouts also as their Health statistics, F19 S6b), this device's id, the live
+    /// workout's host, the haptics its cover plays and the announcements it makes (F10 S6, S7), the health store (F16
+    /// S3a), the live connection (F17 S7b) and the companion transport (F19); binds nothing until the database is open.
+    /// The app binds once, process-wide, through `prepareDependencies`; the logger and the other device keys keep
+    /// their live values (stubs until F20–F23).
     public func bind(_ values: inout DependencyValues) {
         if let stores {
             Self.bind(stores, into: &values)
@@ -117,6 +151,7 @@ extension AppComposition {
         values.exerciseRepository = stores.exercises
         values.programRepository = stores.programs
         values.workoutRepository = stores.workouts
+        values.workoutHealthRepository = stores.workouts
         values.workoutEventStore = stores.events
         values.settingsRepository = stores.settings
         values.statsQueries = stores.stats
