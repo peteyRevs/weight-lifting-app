@@ -223,11 +223,13 @@ extension UnimplementedStubTests {
         await Self.expectUnimplemented("companionTransport", [
             { try await stub.updateContext(context) },
             { try await stub.transfer(.workoutLog(record)) },
-            { try await stub.enqueue(record) }
+            { try await stub.enqueue(record) },
+            { try await stub.report(WatchReport(programFileSHA256: nil, contextRevision: nil, id: Fixtures.uuid(1))) }
         ])
         #expect(await Self.isEmpty(stub.receivedContext))
         #expect(await Self.isEmpty(stub.receivedFiles))
         #expect(await Self.isEmpty(stub.receivedRecords))
+        #expect(await Self.isEmpty(stub.receivedReports))
         #expect(await stub.isPaired == false)
         #expect(await stub.isWatchAppInstalled == false)
     }

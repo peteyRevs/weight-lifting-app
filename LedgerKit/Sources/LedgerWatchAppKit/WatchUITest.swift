@@ -15,7 +15,8 @@ import LedgerDomain
 ///   it does: the seed program's weeks are in the past. The watch takes the instant in UTC alone,
 ///   "2026-09-14T12:00:00Z".
 /// - Any UI test's launch gets a `FakeHealthStore`, authorized, in place of HealthKit: no sheet asks for Health, and
-///   the running session's heart rate is the script's (`heartRate`).
+///   the running session's heart rate is the script's (`heartRate`); and a `FakeCompanionTransport` made alone in
+///   place of WatchConnectivity's, so nothing the phone sends reaches the program cache (F19 S7a).
 ///
 /// A value that cannot be read stops the launch: a UI test set up wrongly must not run on the real date.
 nonisolated enum WatchUITest {
@@ -87,6 +88,8 @@ extension WatchUITest {
         var seedsProgram = false
         /// The UI test's Health store, scripted; nil in an app no UI test launched.
         var healthStore: (any HealthStore)?
+        /// The UI test's companion transport, which reaches no phone; nil in an app no UI test launched.
+        var companionTransport: (any CompanionTransport)?
     }
 
     static func live(arguments: [String]) -> Launch {
@@ -98,7 +101,8 @@ extension WatchUITest {
                 return try Launch(
                     clockOffset: clockOffset(arguments: arguments, launch: Date()),
                     seedsProgram: seedsProgram(arguments: arguments),
-                    healthStore: FakeHealthStore(authorization: .authorized)
+                    healthStore: FakeHealthStore(authorization: .authorized),
+                    companionTransport: FakeCompanionTransport()
                 )
             } catch {
                 fatalError("\(nowArgument) takes 2026-09-14T12:00:00Z, \(programArgument) takes \(seed): \(error)")

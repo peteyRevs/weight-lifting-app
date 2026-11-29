@@ -43,6 +43,43 @@ struct LiveSyncWiringTests {
         #expect(bound as? FakeCompanionTransport === companion)
     }
 
+    @Test("F19 S7a: resuming starts the program cache once: it reports, and the phone's program becomes the watch's")
+    func resume_startsTheProgramCache() async throws {
+        let harness = Harness()
+        defer { harness.remove() }
+        let network = FakeCompanionNetwork()
+        let (activations, activated) = AsyncStream<Void>.makeStream()
+        let composition = harness.composition(companionTransport: network.watch, companionTriggers: [activations])
+        composition.boot()
+        await composition.resume(in: .active)
+        let cache = composition.programCache
+        await composition.resume(in: .active)
+        #expect(cache != nil && composition.programCache == cache)
+        var reports = network.phone.receivedReports.makeAsyncIterator()
+        #expect(await reports.next()?.programFileSHA256 == nil)
+        activated.yield()
+        #expect(await reports.next()?.programFileSHA256 == nil)
+        try await network.phone.transfer(.program(Fixtures.seedProgram(), customExercises: [], lastPerformance: [:]))
+        #expect(await reports.next()?.programFileSHA256 != nil)
+        #expect(try await composition.stores?.programs.active()?.id == Fixtures.programID)
+        let stats = withDependencies { composition.bind(&$0) } operation: {
+            @Dependency(\.statsQueries) var stats
+            return stats
+        }
+        #expect(stats is CompanionStatsQueries)
+        composition.programCache?.cancel()
+        await composition.programCache?.value
+    }
+
+    @Test("Without a companion transport no program cache starts")
+    func resume_noCompanionTransport_noCache() async {
+        let harness = Harness()
+        defer { harness.remove() }
+        let composition = harness.booted()
+        await composition.resume(in: .active)
+        #expect(composition.programCache == nil)
+    }
+
     @Test("Resuming builds and binds the host and connects it: an own envelope reaches the phone")
     func resume_connectsTheHost() async throws {
         let harness = Harness()

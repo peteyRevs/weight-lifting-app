@@ -41,6 +41,8 @@ public final class WatchComposition {
     /// Runs the transport, the health events' broadcast, the Health session and the phone-start rule, for the app's
     /// life.
     private var liveSync: Task<Void, Never>?
+    /// Runs the program cache for the app's life, once the database has been resumed (`startProgramCache()`, F19).
+    var programCache: Task<Void, Never>?
     private var isCompanionActive = false
     /// Whether `saveUITestProgramIfAsked()` has saved, or failed for good: it runs once.
     var isUITestProgramDone = false
@@ -127,6 +129,7 @@ public final class WatchComposition {
         }
         await database.resume(isForeground: phase == .active)
         await saveUITestProgramIfAsked()
+        startProgramCache()
         await connectLiveSync()
         if !isCompanionActive {
             environment.record(.began(.activateCompanionSession))
@@ -150,7 +153,7 @@ public final class WatchComposition {
         let healthSessionEvents = await broadcast.subscribe()
         let clock = environment.syncClock
         let today = WatchTodayStart(
-            session: session, programs: stores.programs, exercises: stores.exercises, stats: stores.stats,
+            session: session, programs: stores.programs, exercises: stores.exercises, stats: Self.stats(stores),
             settings: stores.settings, device: stores.deviceID, calendar: environment.calendar,
             now: environment.now, newID: environment.newID, logger: environment.logger.category("watch.workout")
         )
@@ -202,26 +205,21 @@ public final class WatchComposition {
             bindUITestDate(&values)
         }
     }
+}
 
+extension WatchComposition {
     static func bind(_ stores: LedgerStores, into values: inout DependencyValues) {
         values.exerciseRepository = stores.exercises
         values.programRepository = stores.programs
         values.workoutRepository = stores.workouts
         values.workoutEventStore = stores.events
         values.settingsRepository = stores.settings
-        values.statsQueries = stores.stats
+        values.statsQueries = stats(stores)
         values.deviceID = stores.deviceID
     }
 }
 
 extension WatchComposition {
-    /// Binds the environment's companion transport, when it has one (F19).
-    func bindCompanion(_ values: inout DependencyValues) {
-        if let companion = environment.companionTransport {
-            values.companionTransport = companion
-        }
-    }
-
     /// What the launch touches outside itself, so a test runs it on a temporary directory with stand-ins.
     struct Environment {
         var databaseURL: URL
@@ -241,6 +239,8 @@ extension WatchComposition {
         var watchConnectivity: (any LiveWorkoutTransport)?
         /// The companion payloads over WatchConnectivity (the activator's `companion`, F19); nil binds none.
         var companionTransport: (any CompanionTransport)?
+        /// What makes the program cache report to the phone again (F19 S7a): the session's activation.
+        var companionTriggers: [AsyncStream<Void>] = []
         /// The live transports', the host's and the phone-start rule's timers.
         var syncClock: any Clock<Duration> = ContinuousClock()
         /// What starts the watch's own workout when the phone asked for one and its workout did not arrive within
@@ -257,7 +257,9 @@ extension WatchComposition {
                 let activator = CompanionSessionActivator()
                 let liveChannel: (any LiveWorkoutTransport)? = activator.transport
                 let companion: (any CompanionTransport)? = activator.companion
+                let triggers = [activator.stateChanges]
             #else
+                let triggers: [AsyncStream<Void>] = []
                 let liveChannel: (any LiveWorkoutTransport)? = nil
                 let companion: (any CompanionTransport)? = nil
             #endif
@@ -285,7 +287,9 @@ extension WatchComposition {
                 processStart: ProcessStart.date()?.addingTimeInterval(offset),
                 healthStore: liveHealthStore,
                 watchConnectivity: liveChannel,
-                companionTransport: companion,
+                // A UI test's watch never reaches a real phone: a transport that reaches no one (F19 S7a).
+                companionTransport: launch.companionTransport ?? companion,
+                companionTriggers: triggers,
                 uiTest: launch
             )
         }

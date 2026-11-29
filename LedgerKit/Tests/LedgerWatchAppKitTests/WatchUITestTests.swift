@@ -67,6 +67,7 @@ struct WatchUITestTests {
         #expect(uiTest.seedsProgram && uiTest.clockOffset == nil)
         let environment = WatchComposition.Environment.live(arguments: Self.arguments())
         #expect(environment.healthStore is FakeHealthStore)
+        #expect(environment.companionTransport is FakeCompanionTransport && app.companionTransport == nil)
         let moved = WatchComposition.Environment.live(arguments: Self.arguments(
             "-LEDGER_UITEST_NOW",
             "2026-09-14T12:00:00Z"

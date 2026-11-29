@@ -59,6 +59,19 @@ struct FakeCompanionTransportTests {
             .map(\.workoutID) == [Self.workout(5)])
     }
 
+    @Test("F19 S7a: the watch's report reaches the phone; after a disconnect only the latest one arrives")
+    func report_reachesThePhone_latestAloneAfterDisconnect() async throws {
+        let network = FakeCompanionNetwork()
+        try await network.watch.report(Self.report(1))
+        network.disconnect()
+        try await network.watch.report(Self.report(2))
+        try await network.watch.report(Self.report(3))
+        network.connect()
+        let arrived = await FakeLiveWorkoutTransportTests.next(2, of: network.phone.receivedReports)
+        #expect(arrived.map(\.contextRevision) == [1, 3])
+        #expect(network.watch.sentReports.count == 3 && network.phone.sentReports.isEmpty)
+    }
+
     @Test("A record over 60 000 bytes is refused as user info, sending nothing, and arrives whole as a file")
     func enqueue_refusesALargeRecord_fileCarriesIt() async throws {
         let network = FakeCompanionNetwork()
@@ -136,7 +149,12 @@ extension FakeCompanionTransportTests {
         return record.workoutID
     }
 
-    /// Each of `transport`'s three sends throws `unavailable`, and it records none of them.
+    /// A report of context `revision` and a one-byte digest.
+    static func report(_ revision: UInt64) -> WatchReport {
+        WatchReport(programFileSHA256: Data([UInt8(revision)]), contextRevision: revision, id: EventBuilders.uuid(0xD0))
+    }
+
+    /// Each of `transport`'s four sends throws `unavailable`, and it records none of them.
     static func expectUnavailable(
         _ transport: FakeCompanionTransport,
         sourceLocation: SourceLocation = #_sourceLocation
@@ -150,7 +168,11 @@ extension FakeCompanionTransportTests {
         await #expect(throws: CompanionTransportError.unavailable, sourceLocation: sourceLocation) {
             try await transport.enqueue(record(9))
         }
+        await #expect(throws: CompanionTransportError.unavailable, sourceLocation: sourceLocation) {
+            try await transport.report(report(9))
+        }
         let recorded = transport.sentContexts.count + transport.sentFiles.count + transport.sentRecords.count
+            + transport.sentReports.count
         #expect(recorded == 0, sourceLocation: sourceLocation)
     }
 }

@@ -21,6 +21,11 @@ import os
 ///   digest is forgotten, so the same program made active again is sent again.
 /// - The context only when it differs, revision aside, from the last one the transport took in this process; the
 ///   first pass of a launch always sends one.
+/// - **Again when the watch reports holding other** (S7a; each report is a change too): a report whose digest is
+///   not this pass's file brings the file again, one whose context revision is not the stored one a new context, so
+///   a reinstalled watch app, another paired watch or a purged transfer gets what it lacks. A matching report sends
+///   nothing, and a pass that sent what a report asked for forgets it: the watch reports only on activation and
+///   after a file, so no loop.
 ///
 /// **The revision never goes back** (criterion 2). It is `CompanionContextBuilder.revision(after:now:)`: above the
 /// stored context's, and at least the clock's milliseconds. The context is stored with it *before* it is handed
@@ -66,6 +71,8 @@ public actor ProgramPusher {
     private let log: @Sendable (String) -> Void
     /// The last context the transport took in this process, with revision 0; nil before the first.
     private var delivered: CompanionContext?
+    /// The watch's newest report that no pass has yet answered.
+    private var report: WatchReport?
 
     /// A pusher of what `stores` hold over `transport`, for the phone `device`, reading the moment from `now` and the
     /// day from `calendar`'s time zone.
@@ -95,6 +102,13 @@ public actor ProgramPusher {
             group.addTask { await Self.forward(sources.settings.observe(), to: mark) }
             group.addTask { await Self.forward(sources.exercises.observeAll(), to: mark) }
             group.addTask { await Self.forward(sources.workouts.observeHistoryEntries(), to: mark) }
+            let reports = transport.receivedReports
+            group.addTask {
+                for await sent in reports {
+                    await self.received(sent)
+                    mark.yield()
+                }
+            }
             for trigger in triggers {
                 group.addTask { await Self.forward(trigger, to: mark) }
             }
@@ -111,8 +125,13 @@ public actor ProgramPusher {
         }
     }
 
-    /// One pass: what the stores hold now, sent as far as it changed. `run(triggers:)`'s loop is its one caller,
-    /// so two passes never overlap.
+    /// Holds `report` for the next pass.
+    func received(_ report: WatchReport) {
+        self.report = report
+    }
+
+    /// One pass: what the stores hold now, sent as far as it changed or the watch reported it lacks.
+    /// `run(triggers:)`'s loop is its one caller, so two passes never overlap.
     func push() async {
         guard await transport.isWatchAppInstalled else {
             return
@@ -120,8 +139,16 @@ public actor ProgramPusher {
         do {
             let (inputs, file) = try await read()
             var state = try await stores.companion.state()
-            try await send(file, &state)
+            let answering = report
+            let watchHolds: Data?? = answering.map(\.programFileSHA256)
+            try await send(file, &state, watchHolds: watchHolds)
+            if let answering, answering.contextRevision != state.context?.revision {
+                delivered = nil
+            }
             try await send(CompanionContextBuilder.context(inputs, revision: 0), &state)
+            if report == answering {
+                report = nil
+            }
         } catch CompanionTransportError.unavailable {
             log("The watch app is unavailable: the companion context waits for the next change")
         } catch {
@@ -129,10 +156,11 @@ public actor ProgramPusher {
         }
     }
 
-    /// Sends `file` unless the watch was sent the same bytes, and stores its digest once the transport took it.
-    private func send(_ file: CompanionFile?, _ state: inout CompanionState) async throws {
+    /// Sends `file` unless the watch was sent the same bytes and does not report holding others (`watchHolds`, nil
+    /// without a report), and stores its digest once the transport took it.
+    private func send(_ file: CompanionFile?, _ state: inout CompanionState, watchHolds: Data??) async throws {
         let digest = try file.map { try Data(SHA256.hash(data: CompanionCodec.encode($0))) }
-        guard digest != state.programFileSHA256 else {
+        guard digest != state.programFileSHA256 || (watchHolds.map { $0 != digest } ?? false) else {
             return
         }
         if let file {
@@ -183,11 +211,13 @@ public actor ProgramPusher {
         let file = CompanionContextBuilder.programFile(program, exercises: exercises, lastPerformance: lastPerformance)
         return (inputs, file)
     }
+}
 
+public extension ProgramPusher {
     /// Yields whenever `center` posts a change of calendar day or of the system's time zone: the day trigger
     /// (midnight moves `NextDay`). The system posts the day's change on waking too, once however many days passed.
     /// The observers are registered before it returns and stay for `center`'s life: the app's, for the default.
-    public static func dayChanges(in center: NotificationCenter = .default) -> AsyncStream<Void> {
+    static func dayChanges(in center: NotificationCenter = .default) -> AsyncStream<Void> {
         let (changes, sink) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
             _ = center.addObserver(forName: name, object: nil, queue: nil) { _ in sink.yield() }
@@ -195,7 +225,7 @@ public actor ProgramPusher {
         return changes
     }
 
-    @Sendable public static func notice(_ message: String) {
+    @Sendable static func notice(_ message: String) {
         Logger(subsystem: "com.petearevalo.Ledger", category: "sync").notice("\(message, privacy: .public)")
     }
 }

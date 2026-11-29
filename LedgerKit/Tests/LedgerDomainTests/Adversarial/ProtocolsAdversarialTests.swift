@@ -170,6 +170,10 @@ private struct BriefShapes: CompanionTransport {
         AsyncStream { $0.finish() }
     }
 
+    var receivedReports: AsyncStream<WatchReport> {
+        AsyncStream { $0.finish() }
+    }
+
     var isPaired: Bool {
         get async { false }
     }
@@ -183,6 +187,8 @@ private struct BriefShapes: CompanionTransport {
     func transfer(_: CompanionFile) async throws {}
 
     func enqueue(_: FinishedWorkoutRecord) async throws {}
+
+    func report(_: WatchReport) async throws {}
 }
 
 /// F17's `LiveWorkoutTransport`, from the brief's signatures.

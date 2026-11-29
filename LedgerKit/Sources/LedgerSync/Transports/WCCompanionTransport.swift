@@ -4,7 +4,8 @@ import os
 import Synchronization
 
 /// `CompanionTransport` over WatchConnectivity's queued calls (F19 S4; architecture §8, ADR-005 §5–6): the context
-/// as the application context, a finished workout as user info, a program or a large workout as a file.
+/// as the application context, a finished workout as user info, a program or a large workout as a file, and the
+/// watch's report as the watch's application context, under a key of its own (`reportKey`).
 /// - **Each payload is `CompanionCodec` bytes under one key** (`payloadKey`) of the dictionary the call carries; a
 ///   file holds the bytes alone. F17's live frames travel as message data, never as a dictionary, and a live frame
 ///   is never read as a companion payload (nor one as the other: their magic bytes differ).
@@ -24,10 +25,13 @@ import Synchronization
 public final class WCCompanionTransport: CompanionTransport {
     /// The key of the dictionary entry that holds a payload's bytes.
     static let payloadKey = "com.petearevalo.Ledger.companion"
+    /// The key of the application context entry that holds a `WatchReport`'s bytes in place of a context's.
+    static let reportKey = "com.petearevalo.Ledger.companion.report"
 
     public let receivedContext: AsyncStream<CompanionContext>
     public let receivedFiles: AsyncStream<CompanionFile>
     public let receivedRecords: AsyncStream<FinishedWorkoutRecord>
+    public let receivedReports: AsyncStream<WatchReport>
 
     private let session: any CompanionWCSession
     private let outbox: URL
@@ -36,6 +40,7 @@ public final class WCCompanionTransport: CompanionTransport {
     private let contextSink: AsyncStream<CompanionContext>.Continuation
     private let fileSink: AsyncStream<CompanionFile>.Continuation
     private let recordSink: AsyncStream<FinishedWorkoutRecord>.Continuation
+    private let reportSink: AsyncStream<WatchReport>.Continuation
     private let hasLoggedUnsupported = Mutex(false)
 
     /// A transport over `session` that writes outgoing files into `outbox`, reads arriving ones with `readFile`
@@ -53,6 +58,7 @@ public final class WCCompanionTransport: CompanionTransport {
         (receivedContext, contextSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
         (receivedFiles, fileSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
         (receivedRecords, recordSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
+        (receivedReports, reportSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
     }
 
     public var isPaired: Bool {
@@ -64,10 +70,17 @@ public final class WCCompanionTransport: CompanionTransport {
     }
 
     public func updateContext(_ context: CompanionContext) async throws {
-        let data = try CompanionCodec.encode(context)
+        try updateApplicationContext(Self.payloadKey, CompanionCodec.encode(context))
+    }
+
+    public func report(_ report: WatchReport) async throws {
+        try updateApplicationContext(Self.reportKey, CompanionCodec.encode(report))
+    }
+
+    private func updateApplicationContext(_ key: String, _ data: Data) throws {
         try checkAvailable()
         do {
-            try session.updateApplicationContext([Self.payloadKey: data])
+            try session.updateApplicationContext([key: data])
         } catch {
             log("The application context was not updated: \(error)")
             throw error
@@ -94,9 +107,17 @@ public final class WCCompanionTransport: CompanionTransport {
         session.transferUserInfo([Self.payloadKey: data])
     }
 
-    /// The peer's application context arrived.
+    /// The peer's application context arrived: the watch's report, or the phone's context.
     func received(context dictionary: [String: Any]) {
-        if let context = decode(CompanionContext.self, from: dictionary[Self.payloadKey] as? Data, kind: "context") {
+        if let data = dictionary[Self.reportKey] {
+            if let report = decode(WatchReport.self, from: data as? Data, kind: "report") {
+                reportSink.yield(report)
+            }
+        } else if let context = decode(
+            CompanionContext.self,
+            from: dictionary[Self.payloadKey] as? Data,
+            kind: "context"
+        ) {
             contextSink.yield(context)
         }
     }

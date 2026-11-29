@@ -251,3 +251,16 @@ struct WCCompanionTransportTests {
         #expect(arrived.map(FakeCompanionTransportTests.workoutID) == [FakeCompanionTransportTests.workout(4)])
     }
 }
+
+extension WCCompanionTransportTests {
+    @Test("F19 S7a: a report goes as the application context, under its own key, and the peer reads it back")
+    func report_roundTrips() async throws {
+        let report = FakeCompanionTransportTests.report(5)
+        try await transport.report(report)
+        let handed = session.state.withLock(\.contexts)
+        #expect(handed.map { Array($0.keys) } == [[WCCompanionTransport.reportKey]])
+        try peer.received(context: #require(handed.first))
+        peer.received(context: [WCCompanionTransport.reportKey: "not data"])
+        #expect(await FakeLiveWorkoutTransportTests.next(1, of: peer.receivedReports) == [report])
+    }
+}
