@@ -66,7 +66,7 @@ public final class WatchComposition {
             let (notes, note) = AsyncStream<WorkoutHealthNote>.makeStream()
             healthNotes = notes
             health = WatchHealthSession(
-                health: healthStore, workouts: session, programs: stores.programs,
+                health: healthStore, workouts: session, programs: stores.programs, records: stores.workouts,
                 logger: environment.logger.category("health"), note: { note.yield($0) }
             )
         }

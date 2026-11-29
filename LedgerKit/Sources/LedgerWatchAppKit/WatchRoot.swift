@@ -28,7 +28,8 @@ public struct WatchRoot: View {
         switch composition.state {
         case .ready:
             WatchWorkoutRoot(
-                appName: Bundle.main.appName, health: composition.health, clockOffset: composition.clockOffset
+                appName: Bundle.main.appName, health: composition.health, companion: composition.stores?.companion,
+                clockOffset: composition.clockOffset
             ) { isDebugMenuShown = true }
             #if DEBUG
                 .sheet(isPresented: $isDebugMenuShown) {

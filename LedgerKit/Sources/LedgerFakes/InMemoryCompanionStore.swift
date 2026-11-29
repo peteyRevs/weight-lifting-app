@@ -10,11 +10,12 @@
         private struct Stored {
             var logs: [WorkoutID: FinishedLogEntry] = [:]
             var acknowledged: Set<WorkoutID> = []
-            var state = CompanionState.empty
             var lastPerformance: [ExerciseID: LastPerformance] = [:]
         }
 
         private let stored = Mutex(Stored())
+        /// The state apart, for `observeContext()`'s streams.
+        private let held = ObservedState(CompanionState.empty)
 
         public init() {}
 
@@ -82,10 +83,11 @@
         /// Forgets everything, as "Delete all data" empties the tables (`InMemoryDataReset`).
         func reset() {
             stored.withLock { $0 = Stored() }
+            held.write { $0 = .empty }
         }
 
         public func state() async throws -> CompanionState {
-            stored.withLock(\.state)
+            held.read(\.self)
         }
 
         public func saveState(_ state: CompanionState) async throws {
@@ -93,7 +95,11 @@
                 try CompanionCodec.decode(CompanionContext.self, from: CompanionCodec.encode(context))
             }
             let kept = CompanionState(context: context, programFileSHA256: state.programFileSHA256)
-            stored.withLock { $0.state = kept }
+            held.write { $0 = kept }
+        }
+
+        public func observeContext() -> AsyncStream<CompanionContext?> {
+            held.observe(\.context)
         }
 
         public func replaceLastPerformance(_ performance: [ExerciseID: LastPerformance]) async throws {

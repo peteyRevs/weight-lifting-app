@@ -53,7 +53,7 @@ struct WatchStoreScene {
     }
 
     /// A store running as the root's task runs it, once the session, the program and the settings have spoken, with
-    /// the watch's Health session beside it when the scene has `health`. A
+    /// the watch's Health session beside it when the scene has `health`, and the scene's companion store's context. A
     /// `timed` one sleeps on `clock`, and its date is `Fixtures.now` plus the clock's time; otherwise the date stands
     /// still and the clock's waits end at once (`withTestDependencies`).
     func running(timed: Bool = false) async -> (WatchWorkoutStore, Task<Void, Never>) {
@@ -75,7 +75,7 @@ struct WatchStoreScene {
                 $0.date = DateGenerator { [clock] in Fixtures.now.addingTimeInterval(clock.elapsed / .seconds(1)) }
             }
         } operation: {
-            WatchWorkoutStore(appName: appName, health: healthSession)
+            WatchWorkoutStore(appName: appName, health: healthSession, companion: stores.companion)
         }
         let task = Task { [healthSession, healthStore] in
             await withTaskGroup(of: Void.self) { group in

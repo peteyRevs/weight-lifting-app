@@ -18,6 +18,10 @@ public enum CompanionStoreContract {
         Clause("pruneArchives deletes logs older than 14 days, acknowledged or not, and no other", prunes),
         Clause("a date that is not finite throws nonFiniteDate and stores nothing", refusesNonFiniteDates),
         Clause("the state is empty before a save, then exactly as saved, replaced whole", savesState),
+        Clause(
+            "observeContext emits the context now, then each change, and no save of the hash alone",
+            observesContext
+        ),
         Clause("last performance is replaced whole, with exact weights and dates", replacesLastPerformance),
         Clause("an inexact last-performance weight throws inexactWeight and keeps what was stored", refusesInexact)
     ]
@@ -172,6 +176,30 @@ extension CompanionStoreContract {
             ContractCheck.expect(empty, .empty, "the state before a save"),
             ContractCheck.expect(saved, full, "the saved state"),
             ContractCheck.expect(store.state(), partial, "the state saved again")
+        )
+    }
+
+    /// F19 S8: the watch's idle screen follows the context the cache stores.
+    static func observesContext(_ store: any CompanionStore) async throws -> String? {
+        var contexts = store.observeContext().makeAsyncIterator()
+        let initial = await contexts.next()
+        var context = CompanionContext(
+            revision: 7, programID: nil, programName: nil, weekIndex: 0, weekCount: 0, isDeload: false, nextDay: nil,
+            settings: WatchSettings(.default), acknowledgedWorkoutIDs: []
+        )
+        try await store.saveState(CompanionState(context: context, programFileSHA256: nil))
+        let saved = await contexts.next()
+        try await store.saveState(CompanionState(context: context, programFileSHA256: Data([0x01]))) // no value
+        context.revision = 8
+        try await store.saveState(CompanionState(context: context, programFileSHA256: Data([0x01])))
+        let changed = await contexts.next()
+        try await store.saveState(CompanionState(context: nil, programFileSHA256: nil))
+        let cleared = await contexts.next()
+        return ContractCheck.first(
+            ContractCheck.expect(initial, .some(nil), "the first value"),
+            ContractCheck.expect(saved?.map(\.revision), 7, "the value after a save"),
+            ContractCheck.expect(changed?.map(\.revision), 8, "the value after a hash-only save, then a change"),
+            ContractCheck.expect(cleared, .some(nil), "the value after the context was cleared")
         )
     }
 

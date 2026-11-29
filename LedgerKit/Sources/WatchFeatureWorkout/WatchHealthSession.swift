@@ -30,18 +30,23 @@ nonisolated struct WatchHealth: Equatable, Sendable {
 ///
 /// - A workout that becomes live starts the session at the workout's start, once per workout: a session the system
 ///   kept after the app ended is taken up instead (`recoverActiveSession()`), so a relaunch never splits the
-///   workout's heart rate. Without authorization no session starts; the status is shown as it is (F19 asks).
-/// - A finished workout ends the session and saves it to Health; a discarded one discards it.
+///   workout's heart rate. Sharing not yet answered is asked for there, at the first workout's start and never at
+///   launch, once per run (F19 S8): the workout is already live, so no answer holds its start up. Without
+///   authorization no session starts; the status is shown as it is.
+/// - A finished workout ends the session and saves it to Health, then stores Health's statistics as the workout's
+///   `workout_health` row, AVG BPM included (F19 S8, F18 S3's deferral); a discarded one discards it.
 /// - Another live workout in place of the session's (a double start's winner, F17 S5b) keeps the session: it is the
 ///   winner's now, and the loser writes nothing to Health.
 /// - Another app's workout ending ours (`.anotherWorkoutSessionStarted`) leaves the workout logging, with no session.
 /// - Each workout it sees live is noted `.following`, once, and `.settled` once Health is done with it: at its end, or
 ///   when another live workout replaces it (`WorkoutHealthNote`, F19 S7b). The outbox holds its record until then.
+///   A saved workout is settled after its row is stored, or failed to be: the row never holds its record back.
 /// - A recovery the delegate made (`handleActiveWorkoutRecovery()`, criterion 13) gives the live workout its session.
 public actor WatchHealthSession {
     private let health: any HealthStore
     private let workouts: any WorkoutSessionClient
     private let programs: any ProgramRepository
+    private let records: (any WorkoutHealthRepository)?
     private let logger: LedgerLogger
     private let note: @Sendable (WorkoutHealthNote) -> Void
     private var state = WatchHealth()
@@ -56,15 +61,19 @@ public actor WatchHealthSession {
     private var begun: Set<WorkoutID> = []
     /// The workout last noted `.following`.
     private var followed: WorkoutID?
+    /// Whether sharing was asked for in this run: it is asked once at most.
+    private var hasAskedForSharing = false
 
     public init(
         health: any HealthStore,
         workouts: any WorkoutSessionClient,
         programs: any ProgramRepository,
+        records: (any WorkoutHealthRepository)? = nil,
         logger: LedgerLogger,
         note: @escaping @Sendable (WorkoutHealthNote) -> Void = { _ in }
     ) {
         self.note = note
+        self.records = records
         self.health = health
         self.workouts = workouts
         self.programs = programs
@@ -166,7 +175,7 @@ public actor WatchHealthSession {
 
     private func begin(_ workout: WorkoutState) async {
         begun.insert(workout.id)
-        let authorization = await health.authorization()
+        let authorization = await authorizationAskingOnce()
         change { $0.authorization = authorization }
         guard authorization == .authorized else {
             logger.log.notice("No workout session: Health is not authorized")
@@ -205,10 +214,39 @@ private extension WatchHealthSession {
         do {
             let record = try await health.endSession(metadata: metadata, at: workout.endedAt ?? workout.startedAt)
             change { $0.saved = WatchHealth.Saved(workout: workout.id, record: record) }
+            await store(record, of: workout.id)
             note(.settled(workout.id, healthKitUUID: record.healthKitUUID))
         } catch {
             logger.log.error("The workout was not saved to Health: \(String(describing: error), privacy: .public)")
             note(.settled(workout.id, healthKitUUID: nil))
+        }
+    }
+
+    /// Health's statistics of `workout` as its `workout_health` row. The host saves a finished workout to history
+    /// before it publishes the end, so the row has its workout; a save that fails is logged and the summary still
+    /// shows what Health saved.
+    func store(_ record: HealthWorkoutRecord, of workout: WorkoutID) async {
+        do {
+            try await records?.saveHealth(WorkoutHealth(record), of: workout)
+        } catch {
+            let reason = String(describing: error)
+            logger.log.error("The workout's Health statistics were not stored: \(reason, privacy: .public)")
+        }
+    }
+
+    /// The sharing status, asked for first when it is not yet answered and this run has not asked (F19 S8). A request
+    /// that fails is logged and the status read again.
+    func authorizationAskingOnce() async -> HealthAuthorization {
+        let status = await health.authorization()
+        guard status == .notDetermined, !hasAskedForSharing else {
+            return status
+        }
+        hasAskedForSharing = true
+        do {
+            return try await health.requestAuthorization()
+        } catch {
+            logger.log.error("Health sharing was not asked for: \(String(describing: error), privacy: .public)")
+            return await health.authorization()
         }
     }
 

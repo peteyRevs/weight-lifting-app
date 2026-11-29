@@ -1,4 +1,5 @@
 import LedgerDesign
+import LedgerDomain
 import SwiftUI
 
 /// The watch's workout (F18): the screen of the store's mode, over the store it owns. Its task runs the store for as
@@ -16,13 +17,17 @@ public struct WatchWorkoutRoot: View {
     /// - Parameters:
     ///   - appName: the app's display name (`CFBundleDisplayName`), never a literal (product decisions › Naming).
     ///   - health: the watch's Health session, which the composition runs; nil shows none.
+    ///   - companion: the store the phone's context is kept in (F19 S8), for what the phone logged today.
     ///   - clockOffset: the seconds a UI test moved the app's clock by (`-LEDGER_UITEST_NOW`), which the
     ///     screens' timers follow; 0 in the app.
     public init(
-        appName: String, health: WatchHealthSession?, clockOffset: TimeInterval = 0,
-        onTitleLongPress: @escaping () -> Void = {}
+        appName: String, health: WatchHealthSession?, companion: (any CompanionStore)? = nil,
+        clockOffset: TimeInterval = 0, onTitleLongPress: @escaping () -> Void = {}
     ) {
-        self.init(store: WatchWorkoutStore(appName: appName, health: health), onTitleLongPress: onTitleLongPress)
+        self.init(
+            store: WatchWorkoutStore(appName: appName, health: health, companion: companion),
+            onTitleLongPress: onTitleLongPress
+        )
         self.clockOffset = clockOffset
     }
 
