@@ -8,12 +8,12 @@
     /// the iPhone 17 width and its own height: the screen puts the page in a scroll view, which has no height of
     /// its own (testing-strategy §2.6). The states are the preview registry's.
     ///
-    /// The six loaded states and the failed one are drawn in the phone matrix, light and dark at `.large`,
-    /// `.xLarge` and `.accessibility3`; the sheet too. The two states that carry an open product question are
-    /// drawn at the default size. Loading, which draws nothing, is the screen itself at an iPhone 17's size. One
-    /// state, the live workout, is also drawn at `.accessibility5`, the largest text size there is. The resume
-    /// time stands still at each state's moment. Recorded on the PR plan's iPhone 17 (iOS 27.0); the Mac host
-    /// draws none.
+    /// The six loaded states, Logged on Apple Watch (F19) and the failed one are drawn in the phone matrix, light
+    /// and dark at `.large`, `.xLarge` and `.accessibility3`; the sheet too. The two states that carry an open
+    /// product question are drawn at the default size. Loading, which draws nothing, is the screen itself at an
+    /// iPhone 17's size. One state, the live workout, is also drawn at `.accessibility5`, the largest text size
+    /// there is. The resume time stands still at each state's moment. Recorded on the PR plan's iPhone 17
+    /// (iOS 27.0); the Mac host draws none.
     @Suite("Today snapshots", .serialized, .tags(.feature, .snapshot))
     struct TodaySnapshotTests {
         private func page(_ preview: TodayPreview) -> some View {
@@ -38,6 +38,12 @@
         @Test("Logged matches its references")
         func logged_matchesReferences() {
             assertLedgerSnapshot(of: page(.logged), devices: [.phone])
+        }
+
+        /// F19 criterion 7: the card of a workout started on Apple Watch, with its line under the numbers.
+        @Test("Logged on Apple Watch matches its references")
+        func loggedOnWatch_matchesReferences() {
+            assertLedgerSnapshot(of: page(.loggedOnWatch), devices: [.phone])
         }
 
         @Test("A rest day matches its references")

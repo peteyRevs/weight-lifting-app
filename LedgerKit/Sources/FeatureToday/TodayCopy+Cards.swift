@@ -88,6 +88,15 @@ nonisolated extension TodayCopy {
         )
     }
 
+    /// Under the Logged card's numbers, for a workout started on the watch (F19 criterion 7).
+    static var loggedOnWatch: String {
+        String(
+            localized: "Logged on Apple Watch",
+            bundle: .module,
+            comment: "Under today's finished session, when it was started on Apple Watch"
+        )
+    }
+
     static var viewSession: String {
         String(localized: "View session", bundle: .module)
     }

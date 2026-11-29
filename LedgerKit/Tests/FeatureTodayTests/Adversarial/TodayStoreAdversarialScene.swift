@@ -34,6 +34,7 @@ struct ScriptedScene {
             $0.exerciseRepository = ScriptedExercises(feed: exercises)
             $0.workoutRepository = scripted
             $0.statsQueries = InMemoryStores().stats
+            $0.deviceDirectory = InMemoryStores().devices
             $0.workoutSession = ScriptedSession(feed: session)
             $0.date = DateGenerator { clock.value }
         } operation: {

@@ -161,7 +161,7 @@
                 TodayModel.RecentRow(name: "Same", meta: "Mon · 1 min · 1 lb", route: .openProgram)
             ]
             let logged = TodayModel.Logged(
-                eyebrow: "DONE", elapsed: "99:59:59", title: "Other", stats: "0 of 0 sets",
+                eyebrow: "DONE", elapsed: "99:59:59", title: "Other", stats: "0 of 0 sets", source: nil,
                 action: action("Start it again", start), next: nil
             )
             let rest = TodayModel.RestDay(

@@ -66,21 +66,47 @@ struct TodayHistoryTests {
         let beyond = Date(timeIntervalSince1970: 400_000_000_000)
         #expect(Self.ranges(nil, now: beyond) == nil)
         let stores = try InMemoryStores(seed: .preview())
-        let history = try await TodayHistory.read(nil, workouts: stores.workouts, stats: stores.stats)
+        let history = try await TodayHistory.read(
+            nil,
+            workouts: stores.workouts,
+            stats: stores.stats,
+            devices: stores.devices
+        )
         #expect(history.weekWorkouts.isEmpty)
         #expect(history.previousWeekVolume == nil)
+        #expect(history.watches.isEmpty)
     }
 
     @Test("The read hands in the workouts of the stretch, each once, and the volume of the week before")
     func read_handsInEachWorkoutOnce() async throws {
         let stores = try InMemoryStores(seed: .preview())
         let ranges = try #require(try Self.ranges(Fixtures.seedProgram()))
-        let history = try await TodayHistory.read(ranges, workouts: stores.workouts, stats: stores.stats)
+        let history = try await TodayHistory.read(
+            ranges,
+            workouts: stores.workouts,
+            stats: stores.stats,
+            devices: stores.devices
+        )
         // The seed history up to Wednesday 05:20: Monday's Upper A alone this week.
         #expect(history.weekWorkouts.map(\.name) == ["Upper A — Push focus"])
         #expect(Set(history.weekWorkouts.map(\.id)).count == history.weekWorkouts.count)
         let previous = try await stores.stats.weeklyVolume(in: ranges.previousWeek)
         #expect(history.previousWeekVolume == previous)
         #expect(previous > .zero)
+    }
+
+    @Test("The read hands in the watches the database knows (F19 criterion 7)")
+    func read_handsInTheWatches() async throws {
+        let stores = try InMemoryStores(seed: .preview())
+        let watch = DeviceID(Fixtures.uuid(9100))
+        stores.devices.recordWatch(watch)
+        let ranges = try #require(try Self.ranges(Fixtures.seedProgram()))
+        let history = try await TodayHistory.read(
+            ranges,
+            workouts: stores.workouts,
+            stats: stores.stats,
+            devices: stores.devices
+        )
+        #expect(history.watches == [watch])
     }
 }

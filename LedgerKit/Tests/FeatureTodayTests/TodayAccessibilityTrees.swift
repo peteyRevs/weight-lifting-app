@@ -114,24 +114,35 @@
             .heading("UP NEXT"), .text("Week 1 of 8 · ~38 min"), .text("Lower A — Squat focus")
         ] + lowerARows + [.button("Resume workout")])
 
-        static let logged: [Stop] = [
-            .text("Wednesday, September 16"), .heading("Lower A"), .button("Settings")
-        ] + week(
-            ["Done", "Rest day", "Done", "Rest day", "Planned", "Planned", "Rest day"],
-            today: "Wednesday, September 16"
-        ) + [
-            .heading("LOGGED · WEEK 1"),
-            .text("24:22"),
-            .text("Lower A — Squat focus"),
-            .text("15 of 15 sets · 30,370 lb moved"),
-            .button("View session"),
-            .text("Next: Friday · UB"),
-            .text("2 of 4 sessions this week"),
-            .text("42,613 lb moved this week, +8% from last week"),
-            recent,
-            .button("Lower A — Squat focus, Today · 24:22 · 30,370 lb"),
-            mondayRow
-        ]
+        static let logged = loggedPage(source: [])
+
+        /// F19 criterion 7: the line reads as text, after the numbers and before "View session".
+        static let loggedOnWatch = loggedPage(source: [.text("Logged on Apple Watch")])
+
+        /// Today's Lower A logged, with the card's `source` line (none, or the watch's) under its numbers.
+        static func loggedPage(source: [Stop]) -> [Stop] {
+            [.text("Wednesday, September 16"), .heading("Lower A"), .button("Settings")]
+                + week(
+                    ["Done", "Rest day", "Done", "Rest day", "Planned", "Planned", "Rest day"],
+                    today: "Wednesday, September 16"
+                )
+                + [
+                    .heading("LOGGED · WEEK 1"),
+                    .text("24:22"),
+                    .text("Lower A — Squat focus"),
+                    .text("15 of 15 sets · 30,370 lb moved")
+                ]
+                + source
+                + [
+                    .button("View session"),
+                    .text("Next: Friday · UB"),
+                    .text("2 of 4 sessions this week"),
+                    .text("42,613 lb moved this week, +8% from last week"),
+                    recent,
+                    .button("Lower A — Squat focus, Today · 24:22 · 30,370 lb"),
+                    mondayRow
+                ]
+        }
 
         static let restDay = thursday(card: [
             .heading("SCHEDULED REST"),
@@ -223,9 +234,9 @@
 
         /// The page's tree in each state of the preview registry; the sheet's case is the sheet's own tree.
         static let byState: [TodayPreview: [Stop]] = [
-            .upNext: upNext, .resume: resume, .logged: logged, .restDay: restDay, .offSchedule: offSchedule,
-            .noProgram: noProgram, .blockComplete: blockComplete, .loading: [], .failed: failed,
-            .resumeOnRestDay: resumeOnRestDay, .mondayVolume: mondayVolume
+            .upNext: upNext, .resume: resume, .logged: logged, .loggedOnWatch: loggedOnWatch, .restDay: restDay,
+            .offSchedule: offSchedule, .noProgram: noProgram, .blockComplete: blockComplete, .loading: [],
+            .failed: failed, .resumeOnRestDay: resumeOnRestDay, .mondayVolume: mondayVolume
         ]
     }
 #endif

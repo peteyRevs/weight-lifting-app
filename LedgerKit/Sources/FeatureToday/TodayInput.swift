@@ -25,6 +25,8 @@ nonisolated struct TodayInput: Sendable {
     /// The volume of the stats week before the one of `now`, or nil when it is not known. A zero volume and nil
     /// both leave the volume tile without a change.
     var previousWeekVolume: Volume?
+    /// The devices of the watch kind: a Logged workout that started on one of them says so (F19 criterion 7).
+    var watches: Set<DeviceID> = []
     /// The session's workout: live, or finished or discarded in the one update that ends it; nil when there is
     /// none.
     var session: WorkoutState?

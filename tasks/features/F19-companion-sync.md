@@ -84,6 +84,16 @@ Rules (each maps to a criterion):
 11. Given the simulator, when `transferUserInfo` is unsupported, then `WCCompanionTransport` logs once and `FakeCompanionTransport` is what CI exercises; no test in CI touches `WCSession` (standards §9).
 12. Given `isWatchAppInstalled == false`, when the phone starts a workout, then no push is attempted and Today shows no watch line.
 
+**Delivery (2026-11-29).** Every criterion is implemented and tested over `FakeCompanionTransport`: 6 in S1 (#175);
+2 and 8 in S2 (#177); 4 and 9's stores in S3a/S3b (#180, #182); 11 in S4 (#184); 1, 10 and 12's push in S5a/S5b
+(#187, #188); 2, 3 and 10 on the watch in S7a (#189); 5, 6 and 7 in S6a (#190) and the ack fix (#192); 5 and 8 on
+the watch in S7b (#191); 9 in S6b (#193) and S8 (#194); 4's standalone start in S8; and in S9 Today's "Logged on
+Apple Watch" line (7, 12): the Logged card of a workout whose origin device is of the watch kind
+(`DeviceDirectory.watches()`) reads it under its numbers, VoiceOver too, and a phone's workout never does
+(`TodayPresentationTests+Watch`, `TodayStoreWatchTests`, `TodaySnapshotTests.loggedOnWatch_matchesReferences`,
+`TodayTrees.loggedOnWatch`). What only a device proves (5 and 10's **device** halves, and the queued calls that
+`transferUserInfo`/`transferFile` make) is pending: F20 rows F19-a to F19-i.
+
 ## Test plan
 - Unit (LedgerDomainTests): `test_reconciler_unionDedupesByDeviceSeq`, `test_reconciler_orderIsWallClockDeviceSeq`, `test_reconciler_firstTerminalWins`, `test_reconciler_property_shuffleInvariant`, `test_reconciler_property_idempotent`, `test_context_revisionMonotonic`, `test_context_encodedUnder256KB`, `test_record_encodedUnder60000_orFileFallback`
 - Unit (LedgerSyncTests): `test_pusher_triggersOnProgramSettingsMidnightFinish`, `test_pusher_fileHashGated`, `test_cache_ignoresOlderRevision`, `test_outbox_enqueuesOncePerFinishedWorkout`, `test_outbox_compactsAfterAck`, `test_pullback_newWorkout_materialises`, `test_pullback_existingWorkout_mergesAndRematerialises`, `test_pullback_healthStatsRetryBounded24h`, `test_standaloneStart_usesCachedPrescription`
@@ -104,10 +114,13 @@ Rules (each maps to a criterion):
 
 ## Definition of Done
 Inherits `docs/engineering-standards.md` §12, plus:
-- [ ] One `WCSessionDelegate` object in the process, shared with F17 (documented in implementation-notes).
-- [ ] Device protocol entries executed and recorded (F20 results file).
-- [ ] No WC call on the main actor path of any store; all in `LedgerSync` actors.
-- [ ] Migration name recorded; append-only.
+- [x] One `WCSessionDelegate` object in the process, shared with F17: `CompanionSessionActivator` (S4), documented on
+  the type.
+- [ ] Device protocol entries executed and recorded (F20 results file): rows F19-a to F19-i in F20 "Inputs from F19".
+  Pete runs them on iPhone 17 + Apple Watch Series 9.
+- [x] No WC call on the main actor path of any store; all in `LedgerSync` actors (`ProgramPusher`, `WorkoutPullback`,
+  `HealthStatsRetry`, `WatchProgramCache`, `FinishedWorkoutOutbox`).
+- [x] Migration name recorded; append-only: `v003_companionSync` (S3a).
 
 ---
 _Filled in by agents during delivery:_

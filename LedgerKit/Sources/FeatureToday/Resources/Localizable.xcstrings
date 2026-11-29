@@ -317,6 +317,17 @@
         }
       }
     },
+    "Logged on Apple Watch" : {
+      "comment" : "Under today's finished session, when it was started on Apple Watch",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged on Apple Watch"
+          }
+        }
+      }
+    },
     "Next: %@ · %@" : {
       "comment" : "The next session's weekday, then the short tag of its day, as in UB",
       "localizations" : {

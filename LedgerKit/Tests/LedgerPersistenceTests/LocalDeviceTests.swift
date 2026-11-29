@@ -129,3 +129,33 @@ struct LocalDeviceTests {
         #expect(LedgerStores.defaultURL.path(percentEncoded: false) == expected.path(percentEncoded: false))
     }
 }
+
+/// `GRDBDeviceDirectory` (F19 S9): the watches are the `device` rows of the watch kind, whoever wrote them.
+extension LocalDeviceTests {
+    @Test("The directory lists each recorded watch once, and never this phone")
+    func directory_listsTheWatches() async throws {
+        let queue = try LedgerDatabase.inMemory()
+        let stores = LedgerStores(queue, deviceID: DeviceID(Self.uuid(1)), now: { Self.now })
+        let phone = try LocalDevice.id(in: queue, kind: .phone, now: Self.now) { Self.uuid(1) }
+        #expect(try await stores.devices.watches().isEmpty)
+        let watch = DeviceID(Self.uuid(2))
+        let other = DeviceID(Self.uuid(3))
+        try LocalDevice.recordPeer(watch, kind: .watch, in: queue, now: Self.now)
+        try LocalDevice.recordPeer(watch, kind: .watch, in: queue, now: Self.now.addingTimeInterval(60))
+        try LocalDevice.recordPeer(other, kind: .watch, in: queue, now: Self.now.addingTimeInterval(120))
+        #expect(try await stores.devices.watches() == [watch, other])
+        #expect(try await !stores.devices.watches().contains(phone))
+    }
+
+    @Test("A watch row whose id is not a UUID throws malformedIdentifier")
+    func directory_malformedID_throws() async throws {
+        let queue = try LedgerDatabase.inMemory()
+        try await queue.write { database in
+            try database
+                .execute(sql: "INSERT INTO device (id, kind, name, created_at) VALUES ('nope', 'watch', 'W', 'x')")
+        }
+        await #expect(throws: LedgerPersistenceError.malformedIdentifier("nope")) {
+            try await GRDBDeviceDirectory(queue).watches()
+        }
+    }
+}

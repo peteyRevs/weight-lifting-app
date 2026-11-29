@@ -3,11 +3,11 @@
     import LedgerFakes
     import SwiftUI
 
-    /// Every preview in FeatureToday, one case each: the eight states of the screen, the off-schedule sheet, and
-    /// two states that carry an open product question. Each is drawn from the model the presentation makes of a
-    /// fixed input, so a preview shows the words the app would. `PreviewTests` render every case and fail on a
-    /// `#Preview` that is not a case here; `TodaySnapshotTests` and `TodayAccessibilityTests` draw the same
-    /// states' pages. None runs a task: the screen only draws.
+    /// Every preview in FeatureToday, one case each: the eight states of the screen, Logged for a workout started
+    /// on Apple Watch, the off-schedule sheet, and two states that carry an open product question. Each is drawn
+    /// from the model the presentation makes of a fixed input, so a preview shows the words the app would.
+    /// `PreviewTests` render every case and fail on a `#Preview` that is not a case here; `TodaySnapshotTests` and
+    /// `TodayAccessibilityTests` draw the same states' pages. None runs a task: the screen only draws.
     ///
     /// The program is spec §6.4's (`Fixtures.seedProgram()`), begun on Monday 2026-09-14, so that the tests' own
     /// moment, Wednesday 2026-09-16, is Lower A's day in week 1 (the brief's criterion 1).
@@ -15,6 +15,8 @@
         case upNext = "Up next"
         case resume = "Live workout"
         case logged = "Logged"
+        /// F19 criterion 7: the same workout, started on Apple Watch.
+        case loggedOnWatch = "Logged on Apple Watch"
         case restDay = "Rest day"
         case offSchedule = "Off-schedule sheet"
         case noProgram = "No program"
@@ -29,7 +31,7 @@
         /// The moment the case shows, at 05:20 UTC like the tests' own.
         var now: Date {
             switch self {
-            case .upNext, .resume, .logged, .noProgram, .loading, .failed: Fixtures.now
+            case .upNext, .resume, .logged, .loggedOnWatch, .noProgram, .loading, .failed: Fixtures.now
             case .restDay, .offSchedule, .resumeOnRestDay: Fixtures.date(2026, 9, 17, hour: 5, minute: 20)
             case .mondayVolume: Fixtures.date(2026, 9, 21, hour: 5, minute: 20)
             case .blockComplete: Fixtures.date(2026, 11, 11, hour: 5, minute: 20)
@@ -69,6 +71,9 @@
     nonisolated struct TodayPreviewData {
         /// Stands for whatever kept Today's data from being read.
         struct Unreadable: Error {}
+
+        /// The watch today's workout of `loggedOnWatch` started on.
+        static let watch = DeviceID(Fixtures.uuid(9100))
 
         /// The four days of the seed program, by their place in `Program.days`.
         enum Day: Int {
@@ -111,16 +116,14 @@
             switch preview {
             case .noProgram, .loading, .failed:
                 break
-            case .upNext, .resume, .logged:
+            case .upNext, .resume, .logged, .loggedOnWatch:
                 input.weekWorkouts = [monday]
-                input.previousWeekVolume = Self.pounds(preview == .logged ? 39500 : 11340)
+                input.previousWeekVolume = Self.pounds(preview == .upNext || preview == .resume ? 11340 : 39500)
                 if preview == .resume {
                     input.session = try live(4, .lowerA, secondsAgo: 180)
                 }
-                if preview == .logged {
-                    // Today's Lower A, started two hours ago and finished in 24:22.
-                    let today = try finishing(live(4, .lowerA, secondsAgo: 7200), after: 24 * 60 + 22)
-                    input.weekWorkouts.append(today)
+                if preview == .logged || preview == .loggedOnWatch {
+                    try logToday(onWatch: preview == .loggedOnWatch, in: &input)
                 }
             case .restDay, .offSchedule, .resumeOnRestDay:
                 input.weekWorkouts = [wednesday, monday]
@@ -139,6 +142,17 @@
                 input.recentWorkouts = input.weekWorkouts.sorted { $0.startedAt > $1.startedAt }
             }
             return input
+        }
+
+        /// Today's Lower A, started two hours ago and finished in 24:22, added to the week; on the watch, the watch
+        /// is one the database knows (F19 criterion 7).
+        private func logToday(onWatch: Bool, in input: inout TodayInput) throws {
+            var today = try finishing(live(4, .lowerA, secondsAgo: 7200), after: 24 * 60 + 22)
+            if onWatch {
+                today.originDevice = Self.watch
+                input.watches = [Self.watch]
+            }
+            input.weekWorkouts.append(today)
         }
 
         private static func pounds(_ pounds: Decimal) -> Volume {
@@ -211,6 +225,10 @@
 
     #Preview("Logged") {
         TodayPreview.logged.content
+    }
+
+    #Preview("Logged on Apple Watch") {
+        TodayPreview.loggedOnWatch.content
     }
 
     #Preview("Rest day") {
