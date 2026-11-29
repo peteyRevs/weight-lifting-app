@@ -23,17 +23,19 @@ struct WorkoutPullbackTests {
         #expect(try await rig.row() == Rig.record(Rig.watchLog))
     }
 
-    @Test("The record is stored before the workout is saved, so the save's history change acknowledges it")
+    @Test("The record is stored before the save as the phone's archive, and as the watch's record once it is saved")
     func record_isStoredBeforeTheSave() async throws {
         let rig = try await Rig()
         await rig.probe.hold(.materialize)
         let taking = Task { await rig.pullback.take(Rig.record(Rig.watchLog)) }
         try await rig.probe.waitUntilHeld()
-        #expect(try await rig.row()?.device == Rig.watch)
+        #expect(try await rig.row() == Rig.record(Rig.watchLog, device: Rig.phone), "stored, acknowledging nothing")
         #expect(try await rig.saved() == nil)
         await rig.probe.release()
         await taking.value
         #expect(try await rig.saved() != nil)
+        #expect(try await rig.row() == Rig.record(Rig.watchLog))
+        #expect(rig.notes.taken == 1)
     }
 
     @Test(
@@ -65,6 +67,7 @@ struct WorkoutPullbackTests {
         await rig.pullback.take(Rig.record([Rig.started, Rig.watchFinish]))
         #expect(try await rig.saved() == nil)
         #expect(try await rig.row()?.device == Rig.watch, "the record is still stored, and acknowledged")
+        #expect(rig.notes.taken == 1, "it saves nothing, so it marks the pusher itself")
     }
 
     @Test("A copy of a record already taken saves nothing again")
@@ -73,6 +76,7 @@ struct WorkoutPullbackTests {
         await rig.pullback.take(Rig.record(Rig.watchLog))
         await rig.pullback.take(Rig.record(Rig.watchLog))
         #expect(await rig.saves() == 1)
+        #expect(rig.notes.taken == 2, "each copy marks the pusher")
     }
 
     @Test("A save that fails leaves the union as the phone's archive, unacknowledged; the record sent again is saved")
@@ -83,6 +87,7 @@ struct WorkoutPullbackTests {
         #expect(try await rig.saved() == nil)
         let stored = try await rig.stores.companion.unacknowledgedLogs()
         #expect(stored.map(\.record.device) == [Rig.phone], "the phone's own row, which acknowledges nothing")
+        #expect(rig.notes.taken == 0)
         await rig.pullback.take(Rig.record(Rig.watchLog))
         #expect(try await rig.saved()?.doneSets == 1)
         #expect(try await rig.row()?.device == Rig.watch)
@@ -112,6 +117,7 @@ struct WorkoutPullbackTests {
         #expect(try await rig.saved()?.doneSets == 1)
         #expect(await rig.saves() == 0)
         #expect(try await rig.row()?.device == Rig.watch)
+        #expect(rig.notes.taken == 1)
     }
 
     @Test("A record that names this phone as its watch is dropped: its row would acknowledge nothing")

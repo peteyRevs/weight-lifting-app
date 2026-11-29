@@ -34,23 +34,12 @@ struct WorkoutPullbackRunTests {
     @Test("A record and a workout file from the watch are saved, and the next contexts acknowledge each")
     func recordsAndFiles_areAcknowledged() async throws {
         let rig = try PusherRig()
-        let pullback = WorkoutPullback(
-            stores: WorkoutPullback.Stores(
-                workouts: rig.stores.workouts,
-                programs: rig.stores.programs,
-                companion: rig.stores.companion
-            ),
-            transport: rig.network.phone,
-            device: EventBuilders.phone,
-            recordPeer: { _ in },
-            now: { Fixtures.now },
-            log: { _ in }
-        )
+        let (pullback, taken) = rig.pullback()
         let byInfo = Self.record(WorkoutID(EventBuilders.uuid(0xF1B)))
         let byFile = Self.record(WorkoutID(EventBuilders.uuid(0xF1C)))
         var contexts = rig.network.watch.receivedContext.makeAsyncIterator()
         let pulling = Task { await pullback.run() }
-        try await ProgramPusherRunTests.running(rig) {
+        try await ProgramPusherRunTests.running(rig, triggers: [taken]) {
             #expect(await contexts.next()?.acknowledgedWorkoutIDs == [])
             try await rig.network.watch.enqueue(byInfo)
             let first = await ProgramPusherRunTests.next(&contexts) { !$0.acknowledgedWorkoutIDs.isEmpty }
@@ -62,5 +51,29 @@ struct WorkoutPullbackRunTests {
         pulling.cancel()
         await pulling.value
         #expect(try await rig.stores.workouts.workout(id: byFile.workoutID)?.phase == .finished)
+    }
+
+    @Test("Records that save nothing, a discard and one History holds, are acknowledged with no other change")
+    func unsavedRecords_areAcknowledged() async throws {
+        let held = Self.record(WorkoutID(EventBuilders.uuid(0xF1D)))
+        let rig = try PusherRig(history: [#require(WorkoutReconciler.resolve(held.log))])
+        var discard = Self.record(WorkoutID(EventBuilders.uuid(0xF1E)))
+        discard.log[1] = EventBuilders.envelope(
+            .discarded(endedAt: Fixtures.now), device: EventBuilders.watch, seq: 2, at: Fixtures.now,
+            workoutID: discard.workoutID
+        )
+        let (pullback, taken) = rig.pullback()
+        var contexts = rig.network.watch.receivedContext.makeAsyncIterator()
+        let pulling = Task { await pullback.run() }
+        try await ProgramPusherRunTests.running(rig, triggers: [taken]) {
+            #expect(await contexts.next()?.acknowledgedWorkoutIDs == [])
+            try await rig.network.watch.enqueue(discard)
+            try await rig.network.watch.enqueue(held)
+            let both = await ProgramPusherRunTests.next(&contexts) { $0.acknowledgedWorkoutIDs.count == 2 }
+            #expect(Set(both?.acknowledgedWorkoutIDs ?? []) == [discard.workoutID, held.workoutID])
+        }
+        pulling.cancel()
+        await pulling.value
+        #expect(try await rig.stores.workouts.workout(id: discard.workoutID) == nil)
     }
 }

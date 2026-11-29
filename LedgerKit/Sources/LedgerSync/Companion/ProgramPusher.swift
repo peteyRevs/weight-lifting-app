@@ -8,10 +8,10 @@ import os
 ///
 /// **When.** `run(triggers:)` pushes after every change of the active program, the settings, the exercises or the
 /// history (a workout finished, edited or deleted moves the last performance and the "logged today" mark), and
-/// after each of `triggers`: the composition's day changes (midnight, a new time zone) and the session's state
-/// changes (activation, the watch app installed). Every change marks one channel that keeps only the newest mark,
-/// and one loop pushes, so a burst of changes costs one or two passes and never two at a time; nothing waits on a
-/// clock.
+/// after each of `triggers`: the composition's day changes (midnight, a new time zone), the session's state
+/// changes (activation, the watch app installed) and each record `WorkoutPullback` took (its acknowledgement).
+/// Every change marks one channel that keeps only the newest mark, and one loop pushes, so a burst of changes
+/// costs one or two passes and never two at a time; nothing waits on a clock.
 ///
 /// **What.** Each pass reads the stores again and builds both payloads (`CompanionContextBuilder`):
 /// - Nothing at all while the watch app is not installed (criterion 12).
