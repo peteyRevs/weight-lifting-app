@@ -24,6 +24,7 @@ struct DependencyKeysTests {
         Read(key: "exerciseRepository") { @Dependency(\.exerciseRepository) var value; _ = value },
         Read(key: "programRepository") { @Dependency(\.programRepository) var value; _ = value },
         Read(key: "workoutRepository") { @Dependency(\.workoutRepository) var value; _ = value },
+        Read(key: "workoutHealthRepository") { @Dependency(\.workoutHealthRepository) var value; _ = value },
         Read(key: "workoutEventStore") { @Dependency(\.workoutEventStore) var value; _ = value },
         Read(key: "settingsRepository") { @Dependency(\.settingsRepository) var value; _ = value },
         Read(key: "statsQueries") { @Dependency(\.statsQueries) var value; _ = value },

@@ -33,6 +33,20 @@ struct PreviewValueTests {
         }
     }
 
+    @Test("In a preview the workouts' Health statistics are in memory: none stored, none pending (F19 S6b)")
+    func previewWorkoutHealth_isEmpty() async throws {
+        try await withDependencies {
+            $0.context = .preview
+        } operation: {
+            @Dependency(\.workoutHealthRepository) var health
+            let pending = try await health.pendingHealth()
+            let stored = try await health.health(of: Fixtures.sessionID)
+            #expect(health is InMemoryWorkoutRepository)
+            #expect(pending.isEmpty)
+            #expect(stored == nil)
+        }
+    }
+
     @Test("In a preview the data reset erases stores of its own, never the ones the screens read (F14 S3)")
     func previewDataReset_erasesItsOwnStores() async throws {
         try await withDependencies {

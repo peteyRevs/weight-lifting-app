@@ -234,3 +234,22 @@ extension UnimplementedStubTests {
         #expect(await stub.isWatchAppInstalled == false)
     }
 }
+
+/// F19 S6b's key, beside the stores' (the suite's body is at its length limit).
+extension UnimplementedStubTests {
+    @Test("The workout health repository's stub throws from every method (F19 S6b)")
+    func workoutHealthRepository() async {
+        let stub = WorkoutHealthRepositoryKey.liveValue
+        let health = WorkoutHealth(
+            healthKitUUID: Fixtures.uuid(2),
+            avgHeartRate: nil,
+            maxHeartRate: nil,
+            activeEnergyKcal: nil
+        )
+        await Self.expectUnimplemented("workoutHealthRepository", [
+            { try await stub.saveHealth(health, of: Self.workout) },
+            { _ = try await stub.health(of: Self.workout) },
+            { _ = try await stub.pendingHealth() }
+        ])
+    }
+}

@@ -41,6 +41,8 @@ public final class AppComposition {
     var workoutPullback: Task<Void, Never>?
     /// Marked by the pull-back after each record it takes, and one of the pusher's triggers: its acknowledgement.
     let workoutsTaken = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    /// Fills in the watch's workouts' Health statistics, and what asks it for a pass (`startHealthRetry`).
+    var healthRetry: (task: Task<Void, Never>, requests: AsyncStream<Void>.Continuation)?
     private var isCompanionActive = false
     #if DEBUG
         /// Whether `saveUITestProgramIfAsked()` has run in this process: it runs once.
@@ -149,8 +151,7 @@ public final class AppComposition {
             isCompanionActive = true
             environment.activateCompanionSession()
         }
-        startProgramPusher()
-        startWorkoutPullback()
+        startCompanion(isForeground: phase == .active)
     }
 
     /// What onboarding's "Retry" awaits before it saves again (F08, ruling O13): the database half of the launch
