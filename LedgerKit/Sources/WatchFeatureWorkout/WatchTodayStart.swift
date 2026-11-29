@@ -51,14 +51,10 @@ public struct WatchTodayStart: Sendable {
         guard let program = try await programs.active() else {
             return nil
         }
-        let today = now()
-        let weeks = try await WeekCalendar(
-            startDate: program.startDate, weekStart: settings.load().weekStart, calendar: calendar
-        )
-        guard let day = weeks.scheduledDay(on: today, in: program) else {
+        let weekStart = try await settings.load().weekStart
+        guard let source = Self.todaysSource(of: program, weekStart: weekStart, calendar: calendar, now: now()) else {
             return nil
         }
-        let source = WorkoutSource(programID: program.id, weekIndex: weeks.weekIndex(for: today), dayTemplateID: day)
         let useCase = StartWorkoutUseCase(
             session: session, programs: programs, exercises: exercises, stats: stats, settings: settings,
             device: device, now: now, newID: newID
@@ -67,6 +63,18 @@ public struct WatchTodayStart: Sendable {
             return try await useCase.start(source)
         } catch WorkoutSessionError.workoutInProgress {
             return nil
+        }
+    }
+
+    /// The session of `program` scheduled on `now`'s day of `calendar`, its weeks starting on `weekStart`; nil on a
+    /// rest day or outside the block. The phone's context names the same day (`CompanionContextBuilder`, F19
+    /// criterion 3).
+    public static func todaysSource(
+        of program: Program, weekStart: Weekday, calendar: Calendar, now: Date
+    ) -> WorkoutSource? {
+        let weeks = WeekCalendar(startDate: program.startDate, weekStart: weekStart, calendar: calendar)
+        return weeks.scheduledDay(on: now, in: program).map {
+            WorkoutSource(programID: program.id, weekIndex: weeks.weekIndex(for: now), dayTemplateID: $0)
         }
     }
 

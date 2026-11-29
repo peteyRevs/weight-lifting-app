@@ -161,7 +161,7 @@ struct WatchLaunchStorageAdversarialTests {
             #expect(workouts is GRDBWorkoutRepository)
             #expect(events is GRDBWorkoutEventStore)
             #expect(settings is GRDBSettingsRepository)
-            #expect(stats is GRDBStatsQueries)
+            #expect((stats as? CompanionStatsQueries)?.base is GRDBStatsQueries)
             #expect(deviceID.rawValue == Harness.deviceUUID)
         }
     }

@@ -19,12 +19,17 @@ public protocol CompanionTransport: Sendable {
     /// is suspended. Throws `CompanionCodecError.tooLarge` for a record `CompanionCodec.delivery(for:)` sends as a
     /// file.
     func enqueue(_ record: FinishedWorkoutRecord) async throws
+    /// Watch → phone: replaces the report the phone reads (the watch's `updateApplicationContext`; F19 S7a), as
+    /// `updateContext` replaces the context, and throws as it does.
+    func report(_ report: WatchReport) async throws
     /// Each context the peer sent that arrived, newest last. One consumer.
     var receivedContext: AsyncStream<CompanionContext> { get }
     /// Each file the peer sent that arrived. One consumer.
     var receivedFiles: AsyncStream<CompanionFile> { get }
     /// Each record the peer queued that arrived, in its order. One consumer.
     var receivedRecords: AsyncStream<FinishedWorkoutRecord> { get }
+    /// Each report the watch sent that arrived, newest last. One consumer.
+    var receivedReports: AsyncStream<WatchReport> { get }
     /// Whether a watch is paired with this phone (the watch answers `true`).
     var isPaired: Bool { get async }
     /// Whether Ledger is installed on the paired watch (on the watch: on its phone).

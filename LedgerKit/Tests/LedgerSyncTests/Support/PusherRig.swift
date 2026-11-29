@@ -110,6 +110,10 @@ final class GateTransport: CompanionTransport {
         base.receivedRecords
     }
 
+    var receivedReports: AsyncStream<WatchReport> {
+        base.receivedReports
+    }
+
     var isPaired: Bool {
         base.isPaired
     }
@@ -146,6 +150,11 @@ final class GateTransport: CompanionTransport {
     func enqueue(_ record: FinishedWorkoutRecord) async throws {
         try checkOpen()
         try await base.enqueue(record)
+    }
+
+    func report(_ report: WatchReport) async throws {
+        try checkOpen()
+        try await base.report(report)
     }
 
     private func checkOpen() throws {

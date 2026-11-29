@@ -8,8 +8,9 @@
     /// too, and what arrives is the decoded copy.
     ///
     /// Deterministic, with no clock: while connected, a payload is on the peer's stream when its call returns; while
-    /// disconnected, payloads wait, and `connect()` hands over the latest context of each direction alone (an
-    /// application context replaces the one before it), then every record and file in the order sent.
+    /// disconnected, payloads wait, and `connect()` hands over the latest context and the latest report of each
+    /// direction alone (an application context replaces the one before it), then every record and file in the order
+    /// sent.
     public final class FakeCompanionNetwork: Sendable {
         public let phone: FakeCompanionTransport
         public let watch: FakeCompanionTransport
@@ -53,6 +54,7 @@
         public let receivedContext: AsyncStream<CompanionContext>
         public let receivedFiles: AsyncStream<CompanionFile>
         public let receivedRecords: AsyncStream<FinishedWorkoutRecord>
+        public let receivedReports: AsyncStream<WatchReport>
         private let hub: CompanionHub
         private let end: CompanionHub.End
 
@@ -66,6 +68,7 @@
             self.end = end
             let mailbox = hub.mailboxes[end.rawValue]
             (receivedContext, receivedFiles, receivedRecords) = (mailbox.contexts, mailbox.files, mailbox.records)
+            receivedReports = mailbox.reports
         }
 
         /// Every context it took, in order.
@@ -83,6 +86,11 @@
             hub.withState { $0.sentRecords[end.rawValue] }
         }
 
+        /// Every report it took, in order.
+        public var sentReports: [WatchReport] {
+            hub.withState { $0.sentReports[end.rawValue] }
+        }
+
         public var isPaired: Bool {
             hub.isPaired
         }
@@ -97,6 +105,10 @@
 
         public func transfer(_ file: CompanionFile) async throws {
             try hub.send(.file(Self.roundTrip(file)), from: end)
+        }
+
+        public func report(_ report: WatchReport) async throws {
+            try hub.send(.report(Self.roundTrip(report)), from: end)
         }
 
         public func enqueue(_ record: FinishedWorkoutRecord) async throws {
@@ -126,13 +138,16 @@
             case context(CompanionContext)
             case file(CompanionFile)
             case record(FinishedWorkoutRecord)
+            case report(WatchReport)
         }
 
-        /// One end's three streams, and what feeds them.
+        /// One end's four streams, and what feeds them.
         struct Mailbox: Sendable {
             let contexts: AsyncStream<CompanionContext>
             let files: AsyncStream<CompanionFile>
             let records: AsyncStream<FinishedWorkoutRecord>
+            let reports: AsyncStream<WatchReport>
+            private let reportSink: AsyncStream<WatchReport>.Continuation
             private let contextSink: AsyncStream<CompanionContext>.Continuation
             private let fileSink: AsyncStream<CompanionFile>.Continuation
             private let recordSink: AsyncStream<FinishedWorkoutRecord>.Continuation
@@ -143,6 +158,7 @@
                 let record = AsyncStream.makeStream(of: FinishedWorkoutRecord.self, bufferingPolicy: .unbounded)
                 (contexts, files, records) = (context.stream, file.stream, record.stream)
                 (contextSink, fileSink, recordSink) = (context.continuation, file.continuation, record.continuation)
+                (reports, reportSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
             }
 
             func take(_ payload: Payload) {
@@ -150,6 +166,7 @@
                 case let .context(context): contextSink.yield(context)
                 case let .file(file): fileSink.yield(file)
                 case let .record(record): recordSink.yield(record)
+                case let .report(report): reportSink.yield(report)
                 }
             }
         }
@@ -161,7 +178,9 @@
             var sentContexts: [[CompanionContext]] = [[], []]
             var sentFiles: [[CompanionFile]] = [[], []]
             var sentRecords: [[FinishedWorkoutRecord]] = [[], []]
+            var sentReports: [[WatchReport]] = [[], []]
             var waitingContext: [CompanionContext?] = [nil, nil]
+            var waitingReport: [WatchReport?] = [nil, nil]
             var waiting: [[Payload]] = [[], []]
         }
 
@@ -200,6 +219,12 @@
                     }
                 case let .file(file): state.sentFiles[end.rawValue].append(file)
                 case let .record(record): state.sentRecords[end.rawValue].append(record)
+                case let .report(report):
+                    state.sentReports[end.rawValue].append(report)
+                    if !state.isConnected {
+                        state.waitingReport[peer] = report
+                        return
+                    }
                 }
                 if state.isConnected {
                     mailboxes[peer].take(payload)
@@ -209,19 +234,23 @@
             }
         }
 
-        /// Connecting hands each end the latest context that waits for it, then the rest, in the order sent.
+        /// Connecting hands each end the latest context and report that wait for it, then the rest, in the order sent.
         func setConnected(_ isConnected: Bool) {
             state.withLock { state in
                 state.isConnected = isConnected
                 guard isConnected else {
                     return
                 }
-                for (mailbox, (context, waiting)) in zip(mailboxes, zip(state.waitingContext, state.waiting)) {
-                    for payload in (context.map { [.context($0)] } ?? []) + waiting {
-                        mailbox.take(payload)
+                for end in [End.phone, .watch] {
+                    let latest: [Payload] = [
+                        state.waitingContext[end.rawValue].map { .context($0) },
+                        state.waitingReport[end.rawValue].map { .report($0) }
+                    ].compactMap(\.self)
+                    for payload in latest + state.waiting[end.rawValue] {
+                        mailboxes[end.rawValue].take(payload)
                     }
                 }
-                (state.waitingContext, state.waiting) = ([nil, nil], [[], []])
+                (state.waitingContext, state.waitingReport, state.waiting) = ([nil, nil], [nil, nil], [[], []])
             }
         }
     }

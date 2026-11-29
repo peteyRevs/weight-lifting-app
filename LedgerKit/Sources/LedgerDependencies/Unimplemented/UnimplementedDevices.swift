@@ -124,6 +124,10 @@ struct UnimplementedCompanionTransport: CompanionTransport {
         stub.emptyStream()
     }
 
+    var receivedReports: AsyncStream<WatchReport> {
+        stub.emptyStream()
+    }
+
     var isPaired: Bool {
         stub.log(#function)
         return false
@@ -143,6 +147,10 @@ struct UnimplementedCompanionTransport: CompanionTransport {
     }
 
     func enqueue(_: FinishedWorkoutRecord) async throws {
+        throw stub.failure()
+    }
+
+    func report(_: WatchReport) async throws {
         throw stub.failure()
     }
 }

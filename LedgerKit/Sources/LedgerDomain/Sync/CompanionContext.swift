@@ -117,4 +117,16 @@ public struct WatchSettings: Hashable, Codable, Sendable {
             weekStart: settings.weekStart
         )
     }
+
+    /// `settings` with these in place of its own, and the phone's alone as they are: what the watch saves when a
+    /// context arrives (F19 S7a, criterion 10). Saved, never through `switchUnits`: the watch converts no weight.
+    public func applied(to settings: Settings) -> Settings {
+        var merged = settings
+        merged.units = units
+        merged.defaultRest = defaultRest
+        merged.autoRest = autoRest
+        merged.watchBuzz = watchBuzz
+        merged.weekStart = weekStart
+        return merged
+    }
 }

@@ -44,6 +44,7 @@ final class Harness {
         healthStore: (any HealthStore)? = nil,
         watchConnectivity: (any LiveWorkoutTransport)? = nil,
         companionTransport: (any CompanionTransport)? = nil,
+        companionTriggers: [AsyncStream<Void>] = [],
         syncClock: any Clock<Duration> = ContinuousClock(),
         startOwnWorkout: @escaping @Sendable () async -> Void = {},
         uiTest: WatchUITest.Launch = WatchUITest.Launch()
@@ -61,6 +62,7 @@ final class Harness {
                 healthStore: healthStore,
                 watchConnectivity: watchConnectivity,
                 companionTransport: companionTransport,
+                companionTriggers: companionTriggers,
                 syncClock: syncClock,
                 startOwnWorkout: startOwnWorkout,
                 uiTest: uiTest
