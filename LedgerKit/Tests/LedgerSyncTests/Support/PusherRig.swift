@@ -68,6 +68,28 @@ struct PusherRig {
     }
 }
 
+extension PusherRig {
+    /// A `WorkoutPullback` over the rig's stores and phone, wired as the app wires it (F19 S6a and the ack fix): each
+    /// record it takes marks `taken`, which the test passes to the pusher as a trigger.
+    func pullback() -> (pullback: WorkoutPullback, taken: AsyncStream<Void>) {
+        let (taken, mark) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let pullback = WorkoutPullback(
+            stores: WorkoutPullback.Stores(
+                workouts: stores.workouts,
+                programs: stores.programs,
+                companion: stores.companion
+            ),
+            transport: network.phone,
+            device: EventBuilders.phone,
+            recordPeer: { _ in },
+            now: { Fixtures.now },
+            taken: { mark.yield() },
+            log: { _ in }
+        )
+        return (pullback, taken)
+    }
+}
+
 /// A moment a test sets.
 final class TestNow: Sendable {
     private let date: Mutex<Date>

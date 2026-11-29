@@ -39,6 +39,8 @@ public final class AppComposition {
     var programPusher: Task<Void, Never>?
     /// Takes in the watch's finished workouts for the app's life, started with the pusher (`startWorkoutPullback()`).
     var workoutPullback: Task<Void, Never>?
+    /// Marked by the pull-back after each record it takes, and one of the pusher's triggers: its acknowledgement.
+    let workoutsTaken = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     private var isCompanionActive = false
     #if DEBUG
         /// Whether `saveUITestProgramIfAsked()` has run in this process: it runs once.

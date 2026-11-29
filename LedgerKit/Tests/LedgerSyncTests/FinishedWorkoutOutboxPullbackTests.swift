@@ -48,27 +48,12 @@ struct FinishedWorkoutOutboxPullbackTests {
         }
     }
 
-    static func pullback(_ rig: PusherRig) -> WorkoutPullback {
-        WorkoutPullback(
-            stores: WorkoutPullback.Stores(
-                workouts: rig.stores.workouts,
-                programs: rig.stores.programs,
-                companion: rig.stores.companion
-            ),
-            transport: rig.network.phone,
-            device: EventBuilders.phone,
-            recordPeer: { _ in },
-            now: { Fixtures.now },
-            log: { _ in }
-        )
-    }
-
-    /// Runs the phone's pusher and pull-back around `body`.
+    /// Runs the phone's pusher and pull-back around `body`, wired as the app wires them.
     static func phone(_ rig: PusherRig, _ body: () async throws -> Void) async throws {
-        let pullback = pullback(rig)
+        let (pullback, taken) = rig.pullback()
         let pulling = Task { await pullback.run() }
         do {
-            try await ProgramPusherRunTests.running(rig, body)
+            try await ProgramPusherRunTests.running(rig, triggers: [taken], body)
         } catch {
             pulling.cancel()
             throw error

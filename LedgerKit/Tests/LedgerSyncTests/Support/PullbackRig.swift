@@ -6,12 +6,18 @@ import Synchronization
 import Testing
 
 /// A `WorkoutPullback` over in-memory stores holding the bundled catalog and the active seed program, its workout
-/// repository behind a `StoreProbe` (F19 S6a). It notes each peer recorded and each line logged. Tests call
+/// repository behind a `StoreProbe` (F19 S6a). It notes each peer recorded, each line logged and each record
+/// taken. Tests call
 /// `take(_:)` themselves: each record is then taken by the time the call returns.
 struct PullbackRig {
     /// What the pull-back told the rig.
     final class Notes: Sendable {
-        private let held = Mutex((peers: [DeviceID](), logs: [String]()))
+        private let held = Mutex((peers: [DeviceID](), logs: [String](), taken: 0))
+
+        /// How often the pull-back called `taken`.
+        var taken: Int {
+            held.withLock(\.taken)
+        }
 
         var peers: [DeviceID] {
             held.withLock(\.peers)
@@ -27,6 +33,10 @@ struct PullbackRig {
 
         func log(_ line: String) {
             held.withLock { $0.logs.append(line) }
+        }
+
+        func take() {
+            held.withLock { $0.taken += 1 }
         }
     }
 
@@ -61,7 +71,27 @@ struct PullbackRig {
             device: Self.phone,
             recordPeer: { noted.peer($0) },
             now: { Self.start },
+            taken: { noted.take() },
             log: { noted.log($0) }
+        )
+    }
+
+    /// A `ProgramPusher` over the rig's stores and `network`'s phone. Tests call `push()` themselves.
+    func pusher(_ network: FakeCompanionNetwork) -> ProgramPusher {
+        ProgramPusher(
+            stores: ProgramPusher.Stores(
+                programs: stores.programs,
+                settings: stores.settings,
+                exercises: stores.exercises,
+                workouts: stores.workouts,
+                stats: stores.stats,
+                companion: stores.companion
+            ),
+            transport: network.phone,
+            device: Self.phone,
+            now: { Self.start },
+            calendar: Fixtures.calendar,
+            log: { _ in }
         )
     }
 

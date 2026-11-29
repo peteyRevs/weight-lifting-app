@@ -55,17 +55,19 @@ extension AppComposition {
             now: environment.now,
             calendar: .autoupdatingCurrent
         )
-        let triggers = environment.companionTriggers
+        let triggers = environment.companionTriggers + [workoutsTaken.stream]
         programPusher = Task { await pusher.run(triggers: triggers) }
     }
 
     /// Starts the workout pull-back (F19 S6a), once, as `startProgramPusher()` starts the pusher: it takes in each
-    /// workout the watch finished, and the pusher's next pass acknowledges it. Without a transport, nothing.
+    /// workout the watch finished and marks the pusher (`workoutsTaken`), whose next pass acknowledges it. Without a
+    /// transport, nothing.
     func startWorkoutPullback() {
         guard workoutPullback == nil, let stores, let transport = environment.companionTransport else {
             return
         }
         let now = environment.now
+        let marks = workoutsTaken.continuation
         let pullback = WorkoutPullback(
             stores: WorkoutPullback.Stores(
                 workouts: stores.workouts,
@@ -75,7 +77,8 @@ extension AppComposition {
             transport: transport,
             device: stores.deviceID,
             recordPeer: { watch in try LocalDevice.recordPeer(watch, kind: .watch, in: stores.queue, now: now()) },
-            now: now
+            now: now,
+            taken: { marks.yield() }
         )
         workoutPullback = Task { await pullback.run() }
     }
