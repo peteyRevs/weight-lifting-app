@@ -80,6 +80,7 @@ public extension LocalWorkoutSessionActor {
                 throw error
             }
         case let .handshake(workout, vector):
+            noteHandshake(sent: false)
             try await inTurn { try await self.answer(workout, vector, withHandshake: true) }
         case let .replayRequest(workout, vector):
             try await inTurn { try await self.answer(workout, vector, withHandshake: false) }
@@ -96,6 +97,10 @@ extension LocalWorkoutSessionActor {
         var links: [Task<Void, Never>] = []
         /// When the host last sent a handshake or a replay request for each workout (`handshakeInterval`).
         var lastAsked: [WorkoutID: Date] = [:]
+        /// What the Diagnostics page counts (`diagnostics()`): handshakes sent and received, and when the last was.
+        var handshakesSent = 0
+        var handshakesReceived = 0
+        var lastHandshakeAt: Date?
     }
 
     /// Hands the envelopes of `effects`' `.transmit` to the sender. Run once each own envelope is stored.
@@ -185,6 +190,9 @@ extension LocalWorkoutSessionActor {
         let vector = try await contiguousSeq(of: workout)
         connection.lastAsked[workout] = now()
         connection.outbox?.yield(.handshake(workoutID: workout, contiguousSeq: vector))
+        if connection.outbox != nil {
+            noteHandshake(sent: true)
+        }
     }
 
     /// Whether `handshakeInterval` has passed since the host last asked the peer about `workout`.

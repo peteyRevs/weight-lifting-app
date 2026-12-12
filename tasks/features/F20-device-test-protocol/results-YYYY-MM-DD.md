@@ -32,7 +32,7 @@ Copy this file to `results-<date>.md`, fill every row, commit with the run.
 | 14 | Always-On | | | | |
 
 ## Diagnostics snapshots
-Paste the Diagnostics screen values (both devices) after scenarios 3, 4 and 13.
+Paste the Diagnostics page's Live sync section (both devices) after scenarios 3, 4 and 13.
 
 ## Issues filed
 - …
