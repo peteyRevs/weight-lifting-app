@@ -46,7 +46,7 @@
 
             let sections = await composition.diagnostics(health: .denied)
 
-            #expect(sections.map(\.title) == ["App", "Rows"])
+            #expect(sections.map(\.title) == ["App", "Live sync", "Rows"])
             #expect(sections.first?.lines.map(\.label) == [
                 "Database", "Device", "Health", "Launch to first frame", "Dependencies"
             ])
@@ -58,6 +58,12 @@
             #expect(values["debug.diagnostics.context"] == "test")
             #expect(try values["debug.diagnostics.rows.exercise"] == String(ExerciseCatalog.seed().count))
             #expect(values["debug.diagnostics.rows.device"] == "1")
+            // F20 S1: live sync, read from the composition's own host and transport.
+            #expect(values["debug.diagnostics.sync.connection"] != nil)
+            #expect(values["debug.diagnostics.sync.workout"] == "None")
+            #expect(values["debug.diagnostics.sync.seq"] == "None")
+            #expect(values["debug.diagnostics.sync.openLogs"] == "0")
+            #expect(values["debug.diagnostics.sync.handshakes"] == "0 sent · 0 received")
         }
 
         @Test("Before the database opens, the page says so and lists no table")
@@ -71,6 +77,7 @@
                 "test"
             ])
             #expect(sections.last?.lines.isEmpty == true)
+            #expect(sections[1].lines.last?.value == "Not open") // live sync's workout: no host yet
         }
 
         @Test("A database that cannot be read shows why, in the database's line")

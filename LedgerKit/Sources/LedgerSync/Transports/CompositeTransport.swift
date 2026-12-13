@@ -38,6 +38,8 @@ public actor CompositeTransport: LiveWorkoutTransport, LiveConnectionClient {
     private var isWatchConnectivityUp = false
     private var isReconnecting = false
     private var shown = LiveConnectionState.solo
+    /// How many times mirroring hung (became degraded) since the transport was made, for Diagnostics.
+    private var mirroringHangs = 0
     /// Ends the reconnect window; cancelled when the peer is reached again, or when `run()` ends.
     private var windowEnd: Task<Void, Never>?
     /// Which drop the open window is for, so a window that ended late closes no later one.
@@ -115,6 +117,9 @@ public actor CompositeTransport: LiveWorkoutTransport, LiveConnectionClient {
 
     private func mirroringChanged(_ changed: MirroringTransport.Status) {
         let wasReachable = isReachable
+        if changed == .degraded, mirroringStatus != .degraded {
+            mirroringHangs += 1
+        }
         mirroringStatus = changed
         reached(cameUp: changed == .open, wasReachable: wasReachable)
     }
@@ -213,5 +218,33 @@ extension CompositeTransport {
         } catch {
             return .failure(error)
         }
+    }
+}
+
+public extension CompositeTransport {
+    /// What Debug's Diagnostics page shows of the channels (F20 S1).
+    struct Diagnostics: Equatable, Sendable {
+        /// What the workout screen is shown (`states()`).
+        public var connection: LiveConnectionState
+        /// Whether mirroring is degraded now: a send hung and nothing more goes on it for this workout.
+        public var isMirroringDegraded: Bool
+        /// How many times mirroring hung since launch, so a hang that has since cleared is still counted
+        /// (R1 §2.5 #2: the protocol records whether it happened on every run).
+        public var mirroringHangs: Int
+
+        public init(connection: LiveConnectionState, isMirroringDegraded: Bool = false, mirroringHangs: Int = 0) {
+            self.connection = connection
+            self.isMirroringDegraded = isMirroringDegraded
+            self.mirroringHangs = mirroringHangs
+        }
+    }
+
+    /// The channels now, for the Diagnostics page.
+    func diagnostics() -> Diagnostics {
+        Diagnostics(
+            connection: shown,
+            isMirroringDegraded: mirroringStatus == .degraded,
+            mirroringHangs: mirroringHangs
+        )
     }
 }

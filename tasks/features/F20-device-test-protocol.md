@@ -23,15 +23,21 @@ After this ships, M2 has an executable, repeatable manual protocol on a physical
 ## Touches
 - `tasks/features/F20-device-test-protocol.md` (this)
 - `tasks/features/F20-device-test-protocol/results-YYYY-MM-DD.md` (template; copy per run)
-- `LedgerKit/Sources/FeatureSettings/Diagnostics/DiagnosticsScreen.swift` (`#if DEBUG`: connection state, highest seq per device, event-log size, HealthKit auth, last handshake time, mirroring degraded flag)
-- `LedgerKit/Sources/LedgerDomain/Diagnostics.swift` (`DiagnosticsSnapshot` value type + `WorkoutSessionClient.diagnostics` — additive)
+- Built in S1 (see `F20-device-test-protocol/implementation-notes.md`): F07's Debug-only Diagnostics page gains a "Live sync" section on both devices — `LocalWorkoutSessionActor.diagnostics()`, `CompositeTransport.diagnostics()` and `LiveSyncDiagnostics` (LedgerSync), read by both compositions' `diagnostics()`; the page reloads every second; the watch's session list header opens the Debug menu mid-workout.
 - `tasks/todo.md` (M2 exit line links the latest results file)
 
 ## Domain changes
-`DiagnosticsSnapshot { connection: LiveConnectionState, highestSeq: [DeviceID: UInt64], eventLogCount: Int, healthAuthorization: HealthAuthorization, lastHandshakeAt: Date?, mirroringDegraded: Bool }` — read-only; no persistence.
+None in LedgerDomain. LedgerSync gains read-only `SessionHostDiagnostics` and `CompositeTransport.Diagnostics` (connection, contiguous seq vector of the live workout, open logs, handshakes sent/received and the last one's time, mirroring degraded now and hangs since launch); Health's authorization and every table's row count were already on the page (F07). No persistence.
 
 ## Protocol
-Preconditions: iPhone (iOS 26.x, note exact build) + paired Apple Watch (watchOS 26.x), both on a TestFlight or local Debug build of the same commit; Ledger onboarded with the seed program; HealthKit authorised; Diagnostics screen enabled on both. Reset between scenarios: finish or discard any live workout; confirm Diagnostics shows `eventLogCount == 0`.
+Preconditions: iPhone (iOS 26.x, note exact build) + paired Apple Watch (watchOS 26.x), both on a local Debug build of the same commit (Diagnostics is Debug-only); Ledger onboarded with the seed program; HealthKit authorised. Reset between scenarios: finish or discard any live workout; confirm Diagnostics shows **Open logs 0** on both.
+
+**Diagnostics (F20 S1).** Debug menu › Diagnostics, on either device. Open the Debug menu on the phone with a long press on Today's title (or Settings › Diagnostics; during a workout, Minimize first); on the watch with a long press on the idle screen's title, or mid-workout on the session list's "N OF M DONE" header. The page reloads every second while open. Its **Live sync** section reads:
+- *Connection*: what the workout screen is shown (`Connected · mirroring`, `Connected · WatchConnectivity`, `Degraded · mirroring`, `Reconnecting`, `Solo`).
+- *Mirroring degraded*: `Yes`/`No` now, then `hung N× since launch` once mirroring has hung: the `mirroringDegraded` column below.
+- *Live workout*: the first 8 digits of its id, the same on both devices.
+- *Seq · this device (…)* and *Seq · other device (…)*: the live workout's vector, each device named by the first 8 digits of its id (App › Device has the whole id). "Vectors equal" means the phone's *this device* equals the watch's *other device* with the same digits, and the other way round.
+- *Open logs*, *Handshakes* (`sent · received`, since launch) and *Last handshake* (`12 s ago`).
 
 | # | Scenario | Steps | Expected (ADR-005 / F16–F19 criteria) |
 |---|---|---|---|
@@ -56,14 +62,14 @@ Record for each: pass/fail, timings observed, OS builds, and whether `mirroringD
 ## Acceptance criteria
 1. Given the protocol above, when executed on one iPhone + Watch pair on iOS/watchOS 26.x, then all 14 scenarios pass and the results file is committed under `tasks/features/F20-device-test-protocol/` (**device**).
 2. Given any scenario fails, when recorded, then the results file links the F16–F19 criterion it violates and a bug is filed before M2 is declared done.
-3. Given the Diagnostics screen, when opened on either device during scenario 3, then highest-seq vectors are shown per device and match after each step (**device**).
+3. Given the Diagnostics page, when opened on either device during scenario 3, then the contiguous seq vectors are shown per device and match after each step (**device**).
 4. Given a Release build, when inspected, then the Diagnostics screen is absent (`#if DEBUG`).
 5. Given the M2 exit line in `tasks/todo.md`, when M2 is marked done, then it links the passing results file.
 
 ## Test plan
-- Unit (LedgerDomainTests): `test_diagnosticsSnapshot_equatableSendable`
-- Unit (LedgerSyncTests): `test_actor_diagnosticsReflectsSeqVectorAndDegraded`
-- Snapshot (FeatureSettingsTests): `DiagnosticsScreen` × {light, dark}
+- Unit (LedgerSyncTests): `HostDiagnosticsTests`, `CompositeTransportTests.diagnostics_followTheChannels`, `LiveSyncDiagnosticsTests`
+- Unit (LedgerAppKitTests, LedgerWatchAppKitTests): `DiagnosticsTests` read the "Live sync" section from the composition
+- Snapshot: the page's existing previews (`DiagnosticsPage`) cover its drawing
 - Device: the protocol itself; results per run.
 
 ## Non-functional

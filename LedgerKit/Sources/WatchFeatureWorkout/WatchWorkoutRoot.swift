@@ -5,7 +5,7 @@ import SwiftUI
 /// The watch's workout (F18): the screen of the store's mode, over the store it owns. Its task runs the store for as
 /// long as the root is on screen, in every scene phase: a workout goes on with the wrist down. The app hands it the
 /// app's display name, for "Open %@ on iPhone", the composition's Health session, and, in Debug builds, what a long
-/// press on the title does.
+/// press on the idle title or the session list's header does.
 ///
 /// The session list and the end overlay stand in the live screen's place while one is open, as the prototype draws
 /// them. While another app's workout holds Health's session, its banner stands above the screen (spec §9).
@@ -58,7 +58,7 @@ public struct WatchWorkoutRoot: View {
         case let .rest(model):
             WatchRestScreen(model: model, send: store.send)
         case let .list(model):
-            WatchListOverlay(model: model, send: store.send)
+            WatchListOverlay(model: model, send: store.send, onTitleLongPress: onTitleLongPress)
         case let .end(model):
             WatchEndOverlay(model: model, send: store.send)
         case let .summary(model):

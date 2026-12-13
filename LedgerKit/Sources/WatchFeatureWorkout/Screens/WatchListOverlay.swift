@@ -5,10 +5,12 @@ import SwiftUI
 /// the prototype draws it: the orange "‹", which closes it, beside "{done} OF {n} DONE"; a row per exercise, which
 /// selects it and closes the list; and the outlined "End workout", which opens the end overlay. A list taller than the
 /// screen scrolls whole, with the crown, as the watch's lists do, so "End workout" follows the last row. The store
-/// closes the list on a change of mode (spec §4.2).
+/// closes the list on a change of mode (spec §4.2). In Debug builds a long press on the header opens the debug menu, as
+/// the idle title's does, so Diagnostics opens mid-workout (F20 S1).
 struct WatchListOverlay: View {
     let model: WatchListModel
     let send: (WatchAction) -> Void
+    var onTitleLongPress: () -> Void = {}
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     var body: some View {
@@ -56,6 +58,9 @@ struct WatchListOverlay: View {
                 .ledgerFont(.watchLabel)
                 .foregroundStyle(LedgerColor.watchInkSecondary)
                 .accessibilityAddTraits(.isHeader)
+            #if DEBUG
+                .onLongPressGesture(perform: onTitleLongPress)
+            #endif
         }
     }
 

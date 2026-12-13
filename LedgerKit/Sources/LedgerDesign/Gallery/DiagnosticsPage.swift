@@ -86,17 +86,23 @@
         #endif
     }
 
-    /// Reads the sections when it appears, then shows them: the Diagnostics destination of `DebugMenu`. Apart from
-    /// the page so that previews and their smoke tests draw the page with no appearance action (an `ImageRenderer`
-    /// that drew one inside a scroll view traps when released, measured on the iOS and watchOS 27.0 simulators).
+    /// Reads the sections when it appears, then again every `refresh` while it is on screen, and shows them: the
+    /// Diagnostics destination of `DebugMenu`. The reloads let a device test watch live sync change while it logs on
+    /// the other device (F20 S1). Apart from the page so that previews and their smoke tests draw the page with no
+    /// appearance action (an `ImageRenderer` that drew one inside a scroll view traps when released, measured on the
+    /// iOS and watchOS 27.0 simulators).
     struct DiagnosticsLoader: View {
+        static let refresh = Duration.seconds(1)
         let load: () async -> [DiagnosticsSection]
         @State private var sections: [DiagnosticsSection] = []
 
         var body: some View {
             DiagnosticsPage(sections: sections)
                 .task {
-                    sections = await load()
+                    while !Task.isCancelled {
+                        sections = await load()
+                        try? await Task.sleep(for: Self.refresh)
+                    }
                 }
         }
     }
