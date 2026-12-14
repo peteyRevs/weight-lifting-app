@@ -204,13 +204,7 @@ private extension WatchHealthSession {
     func end(_ workout: WorkoutState) async {
         hand(to: nil)
         let program = try? await programs.active()
-        let metadata = HealthWorkoutMetadata(
-            workoutID: workout.id,
-            programName: program.flatMap { $0.id == workout.source?.programID ? $0.name : nil },
-            dayName: workout.source == nil ? nil : workout.name,
-            totalVolume: Weight(grams: workout.volume.gramReps),
-            doneSets: workout.doneSets
-        )
+        let metadata = HealthWorkoutMetadata(workout, activeProgram: program)
         do {
             let record = try await health.endSession(metadata: metadata, at: workout.endedAt ?? workout.startedAt)
             change { $0.saved = WatchHealth.Saved(workout: workout.id, record: record) }

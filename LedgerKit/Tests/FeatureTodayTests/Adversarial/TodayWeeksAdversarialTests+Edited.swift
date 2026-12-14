@@ -8,12 +8,12 @@ import Testing
 /// "Next:" line, driven by where the next session really is.
 nonisolated extension TodayWeeksAdversarialTests {
     static let restDays = [
-        Row(9, 15, "Rest day", 14, "PTP.PP.", "/4", "Nothing scheduled for Tuesday in week 1. Next up is Wednesday."),
-        Row(9, 17, "Rest day", 14, "P.PTPP.", "/4", "Nothing scheduled for Thursday in week 1. Next up is Friday."),
-        Row(9, 20, "Rest day", 14, "P.P.PPT", "/4", "Nothing scheduled for Sunday in week 1. Next up is next Monday."),
-        Row(11, 1, "Rest day", 26, "P.P.PPT", "/4", "Nothing scheduled for Sunday in week 7. Next up is next Monday."),
-        Row(11, 3, "Rest day", 2, "PTP.P..", "/3", "Nothing scheduled for Tuesday in week 8. Next up is Wednesday."),
-        Row(11, 5, "Rest day", 2, "P.PTP..", "/3", "Nothing scheduled for Thursday in week 8. Next up is Friday.")
+        Row(9, 15, "Rest day", 14, "PtP.PP.", "/4", "Nothing scheduled for Tuesday in week 1. Next up is Wednesday."),
+        Row(9, 17, "Rest day", 14, "P.PtPP.", "/4", "Nothing scheduled for Thursday in week 1. Next up is Friday."),
+        Row(9, 20, "Rest day", 14, "P.P.PPt", "/4", "Nothing scheduled for Sunday in week 1. Next up is next Monday."),
+        Row(11, 1, "Rest day", 26, "P.P.PPt", "/4", "Nothing scheduled for Sunday in week 7. Next up is next Monday."),
+        Row(11, 3, "Rest day", 2, "PtP.P..", "/3", "Nothing scheduled for Tuesday in week 8. Next up is Wednesday."),
+        Row(11, 5, "Rest day", 2, "P.PtP..", "/3", "Nothing scheduled for Thursday in week 8. Next up is Friday.")
     ]
 
     @Test("A rest day names its weekday, its program week and where the next session is", arguments: restDays)
@@ -23,17 +23,17 @@ nonisolated extension TodayWeeksAdversarialTests {
 
     /// Week 3 trains nothing: Sunday 09-27 closes week 2 and Monday 10-05 opens week 4.
     static let aroundAnEmptyWeek = [
-        Row(9, 27, "Rest day", 21, "P.P.PPT", "/4", "Nothing scheduled for Sunday in week 2. Next up is next Monday."),
+        Row(9, 27, "Rest day", 21, "P.P.PPt", "/4", "Nothing scheduled for Sunday in week 2. Next up is next Monday."),
         Row(
             9,
             30,
             "Rest day",
             28,
-            "..T....",
+            "..t....",
             "/0",
             "Nothing scheduled for Wednesday in week 3. Next up is next Monday."
         ),
-        Row(10, 4, "Rest day", 28, "......T", "/0", "Nothing scheduled for Sunday in week 3. Next up is next Monday."),
+        Row(10, 4, "Rest day", 28, "......t", "/0", "Nothing scheduled for Sunday in week 3. Next up is next Monday."),
         Row(10, 5, "Upper A", 5, "T.P.PP.", "/4", "Week 4 of 8 · ~39 min")
     ]
 
@@ -49,8 +49,8 @@ nonisolated extension TodayWeeksAdversarialTests {
 
     static let oneWeekBlock = [
         Row(9, 16, "Lower A", 14, "P.T.PP.", "/4", "Week 1 of 1 · ~38 min"),
-        Row(9, 20, "Rest day", 14, "P.P.PPT", "/4", "Nothing scheduled for Sunday in week 1. \(lastWeek)"),
-        Row(9, 21, "Today", 21, "T......", "/0", "1 week done. Start the next block from Program.")
+        Row(9, 20, "Rest day", 14, "P.P.PPt", "/4", "Nothing scheduled for Sunday in week 1. \(lastWeek)"),
+        Row(9, 21, "Today", 21, "t......", "/0", "1 week done. Start the next block from Program.")
     ]
 
     @Test("A block of one week counts itself in the singular and ends after seven days", arguments: oneWeekBlock)
@@ -71,7 +71,7 @@ nonisolated extension TodayWeeksAdversarialTests {
             20,
             "Rest day",
             14,
-            "P.P.PPT",
+            "P.P.PPt",
             "/4",
             "Nothing scheduled for Sunday in week 1. No sessions are left in this block."
         )
@@ -97,7 +97,7 @@ nonisolated extension TodayWeeksAdversarialTests {
         #expect(card.offSchedule.days.map(\.route)
             == program.days.map { .startWorkout(program: program.id, weekIndex: 0, day: $0.id) })
         let marks = String(model.weekStrip.map { Self.letter($0.mark) })
-        #expect(marks == (daysBefore == 2 ? "..T.PP." : "..T...."))
+        #expect(marks == (daysBefore == 2 ? "..t.PP." : "..t...."))
         #expect(model.stats.sessions.unit == (daysBefore == 2 ? "/2" : "/0"))
         print("TodayWeeksAdversarialTests, \(daysBefore) days before the block: \(card.body)")
     }

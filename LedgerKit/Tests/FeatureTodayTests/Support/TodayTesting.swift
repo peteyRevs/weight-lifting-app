@@ -256,6 +256,7 @@ nonisolated extension [WeekStrip.Day] {
             switch day.mark {
             case .done: "D"
             case .today: "T"
+            case .todayRest: "t"
             case .planned: "P"
             case .rest: "-"
             }

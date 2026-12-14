@@ -34,6 +34,7 @@
             case .rest: "Rest day"
             case .planned: "Planned"
             case .today: "Today"
+            case .todayRest: "Today, rest day"
             case .done: "Done"
             }
         }

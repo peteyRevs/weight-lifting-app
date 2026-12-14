@@ -70,7 +70,7 @@ nonisolated struct TodayDatesAdversarialTests {
         #expect(model.header.date == row.date)
         #expect(model.header.title == row.title)
         #expect(model.weekStrip.map(\.date) == ["14", "15", "16", "17", "18", "19", "20"])
-        let today = model.weekStrip.firstIndex { $0.mark == .today }
+        let today = model.weekStrip.firstIndex { $0.mark == .today || $0.mark == .todayRest }
         #expect(today == ["Tuesday": 1, "Wednesday": 2, "Thursday": 3][String(row.date.prefix { $0 != "," })])
     }
 
@@ -139,7 +139,7 @@ nonisolated struct TodayDatesAdversarialTests {
         #expect(model.header.date == "Tuesday, February 29")
         #expect(model.header.title == "Rest day")
         #expect(model.weekStrip.map(\.date) == ["28", "29", "1", "2", "3", "4", "5"])
-        #expect(model.weekStrip.map(\.mark) == [.planned, .today, .planned, .rest, .planned, .planned, .rest])
+        #expect(model.weekStrip.map(\.mark) == [.planned, .todayRest, .planned, .rest, .planned, .planned, .rest])
         #expect(try Support.rest(model).body == "Nothing scheduled for Tuesday in week 1. Next up is Wednesday.")
         #expect(model.weekStrip[2].accessibilitySummary == "Wednesday, March 1")
     }

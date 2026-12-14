@@ -170,7 +170,7 @@ nonisolated extension TodayPresentationTests {
         input.recentWorkouts = [late]
         let thursday = TodayPresentation.make(input)
         #expect(thursday.card.kind == "restDay")
-        #expect(thursday.weekStrip.marks == "P-DTPP-")
+        #expect(thursday.weekStrip.marks == "P-DtPP-")
         #expect(thursday.recent.rows.map(\.meta) == ["Wed · 70 min · 30,370 lb"])
     }
 

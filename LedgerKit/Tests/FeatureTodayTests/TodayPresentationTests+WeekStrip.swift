@@ -72,9 +72,23 @@ nonisolated extension TodayPresentationTests {
         #expect(try Self.model(program, now: Fixtures.now, weekWorkouts: [monday]).weekStrip.marks == "D-T-PP-")
         #expect(try Self.model(program, now: Fixtures.now, weekWorkouts: [tuesday, monday]).weekStrip
             .marks == "DDT-PP-")
-        // On Thursday, a rest day, today is marked and Wednesday's missed session still reads planned.
+        // On Thursday, a rest day, today is marked as a rest day and Wednesday's missed session still reads
+        // planned.
         let thursday = Fixtures.date(2026, 9, 17, hour: 9)
-        #expect(try Self.model(program, now: thursday, weekWorkouts: [monday]).weekStrip.marks == "D-PTPP-")
+        #expect(try Self.model(program, now: thursday, weekWorkouts: [monday]).weekStrip.marks == "D-PtPP-")
+    }
+
+    @Test("Today with nothing planned is today's rest mark: an orange date and no dot (F20 S2)")
+    func weekStrip_restDayToday_hasNoDot() throws {
+        let program = try TodayFixtures.program()
+        let thursday = try Self.model(program, now: Fixtures.date(2026, 9, 17, hour: 9), weekWorkouts: [])
+        #expect(thursday.weekStrip[3].mark == .todayRest)
+        #expect(thursday.weekStrip.count { $0.mark == .today } == 0)
+        // A session planned today keeps the dot, and one trained on a rest day is done.
+        #expect(try Self.model(program, now: Fixtures.now, weekWorkouts: []).weekStrip[2].mark == .today)
+        let offSchedule = try TodayFixtures.workout(1, pounds: 100, startedAt: Fixtures.date(2026, 9, 17, hour: 7))
+        let trained = try Self.model(program, now: Fixtures.date(2026, 9, 17, hour: 9), weekWorkouts: [offSchedule])
+        #expect(trained.weekStrip[3].mark == .done)
     }
 
     @Test("Once today is trained its mark is done, and its spoken label says it is today")
@@ -111,8 +125,9 @@ nonisolated extension TodayPresentationTests {
         let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         #expect(strip.count == 7)
         #expect(strip.first?.accessibilitySummary.hasPrefix(names[weekStart.rawValue - 1]) == true)
-        #expect(strip.map(\.mark).count { $0 == .today } == 1)
-        #expect(strip.contains { $0.mark == .today && $0.date == "16" })
+        // No program: nothing is planned, so today is a rest day (F20 S2).
+        #expect(strip.map(\.mark).count { $0 == .todayRest } == 1)
+        #expect(strip.contains { $0.mark == .todayRest && $0.date == "16" })
     }
 
     @Test("A strip that straddles two program weeks reads each day from its own program week")
@@ -133,7 +148,7 @@ nonisolated extension TodayPresentationTests {
         // On Wednesday the block is in its week 2, and the strip is the same seven days.
         let wednesday = try TodayFixtures.input(program: program, now: Fixtures.date(2026, 9, 23, hour: 9))
         let later = TodayPresentation.make(wednesday)
-        #expect(later.weekStrip.marks == "P-T-P--")
+        #expect(later.weekStrip.marks == "P-t-P--")
         #expect(later.card.restDay?.body == "Nothing scheduled for Wednesday in week 2. Next up is Friday.")
     }
 
@@ -155,7 +170,7 @@ nonisolated extension TodayPresentationTests {
                 let context: Comment = "\(day) at \(hour):30"
                 #expect(strip.map(\.date) == week.dates, context)
                 #expect(strip.map(\.weekday).joined() == "MTWTFSS", context)
-                #expect(strip.firstIndex { $0.mark == .today } == offset, context)
+                #expect(strip.firstIndex { $0.mark == .today || $0.mark == .todayRest } == offset, context)
             }
         }
     }
@@ -175,7 +190,7 @@ nonisolated extension TodayPresentationTests {
             TodayFixtures.workout(1, pounds: 100, startedAt: Fixtures.date(2026, 9, 5, hour: 23, minute: 30, in: zone))
         ]
         let model = TodayPresentation.make(input)
-        #expect(model.weekStrip.marks == "P-P-PDT")
+        #expect(model.weekStrip.marks == "P-P-PDt")
         #expect(model.header.date == "Sunday, September 6")
         // The same instants read in UTC are both on Sunday the 6th: the zone decides the day.
         input.calendar = Fixtures.calendar
@@ -185,8 +200,8 @@ nonisolated extension TodayPresentationTests {
     @Test("With no program nothing is planned: the strip marks today and what was trained (criterion 8)")
     func noProgram_stripHasNoPlannedMarks() throws {
         var input = try TodayFixtures.input(program: nil)
-        #expect(TodayPresentation.make(input).weekStrip.marks == "--T----")
+        #expect(TodayPresentation.make(input).weekStrip.marks == "--t----")
         input.weekWorkouts = try [TodayFixtures.workout(1, pounds: 100, startedAt: Fixtures.date(2026, 9, 14, hour: 7))]
-        #expect(TodayPresentation.make(input).weekStrip.marks == "D-T----")
+        #expect(TodayPresentation.make(input).weekStrip.marks == "D-t----")
     }
 }

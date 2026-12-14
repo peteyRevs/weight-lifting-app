@@ -95,7 +95,7 @@
         /// Thursday of week 1, a rest day, with Monday and Wednesday trained.
         static func thursday(card: [Stop]) -> [Stop] {
             [.text("Thursday, September 17"), .heading("Rest day"), .button("Settings")]
-                + week(["Done", "Rest day", "Done", "Today", "Planned", "Planned", "Rest day"])
+                + week(["Done", "Rest day", "Done", "Today, rest day", "Planned", "Planned", "Rest day"])
                 + card
                 + [
                     .text("2 of 4 sessions this week"),
@@ -154,7 +154,7 @@
 
         static let noProgram: [Stop] = [
             .text("Wednesday, September 16"), .heading("Today"), .button("Settings")
-        ] + week(["Rest day", "Rest day", "Today", "Rest day", "Rest day", "Rest day", "Rest day"]) + [
+        ] + week(["Rest day", "Rest day", "Today, rest day", "Rest day", "Rest day", "Rest day", "Rest day"]) + [
             .heading("No program yet"),
             .text("Set up a program to see your next session here."),
             .button("Set up program"),
@@ -167,7 +167,7 @@
         static let blockComplete: [Stop] = [
             .text("Wednesday, November 11"), .heading("Today"), .button("Settings"),
             .day("Monday, November 9", "Done"), .day("Tuesday, November 10", "Rest day"),
-            .day("Wednesday, November 11", "Today"), .day("Thursday, November 12", "Rest day"),
+            .day("Wednesday, November 11", "Today, rest day"), .day("Thursday, November 12", "Rest day"),
             .day("Friday, November 13", "Rest day"), .day("Saturday, November 14", "Rest day"),
             .day("Sunday, November 15", "Rest day"),
             .heading("Block complete"),

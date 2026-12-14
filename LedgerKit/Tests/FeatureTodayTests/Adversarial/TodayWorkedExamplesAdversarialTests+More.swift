@@ -87,7 +87,7 @@ nonisolated extension TodayWorkedExamplesAdversarialTests {
         #expect(card.action == TodayModel.Action(title: "Set up program", route: .setUpProgram))
         #expect(model.header.date == "Wednesday, September 16")
         #expect(model.header.title == "Today")
-        #expect(model.weekStrip.map(\.mark) == [.rest, .rest, .today, .rest, .rest, .rest, .rest])
+        #expect(model.weekStrip.map(\.mark) == [.rest, .rest, .todayRest, .rest, .rest, .rest, .rest])
         #expect(model.stats.sessions.value == "0")
         #expect(model.stats.sessions.unit == "/0")
         #expect(model.stats.sessions.caption == "sessions this week")

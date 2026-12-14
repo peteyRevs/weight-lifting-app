@@ -85,7 +85,7 @@ nonisolated extension TodayTilesAdversarialTests {
         #expect(model.weekStrip.map(\.date) == ["21", "22", "23", "24", "25", "26", "27"])
         #expect(model.weekStrip.count { $0.mark == .done } == 1)
         #expect(model.weekStrip[0].mark == .done)
-        #expect(model.weekStrip[1].mark == .today)
+        #expect(model.weekStrip[1].mark == .todayRest)
     }
 
     @Test("Only a finished workout of this program, this week and that day marks a day Logged in the list")

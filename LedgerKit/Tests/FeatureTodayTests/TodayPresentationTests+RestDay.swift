@@ -131,7 +131,7 @@ nonisolated extension TodayPresentationTests {
             TodayRoute.startWorkout(program: program.id, weekIndex: 0, day: $0.id)
         })
         // Nothing of the week before the block is planned: the strip marks today alone.
-        #expect(model.weekStrip.marks == "------T")
+        #expect(model.weekStrip.marks == "------t")
         // Three weeks before, the same sentence: the day is in no week of the block.
         let early = try Self.restDay(program, now: Fixtures.date(2026, 8, 24, hour: 9))
         #expect(early.body == "Your block starts on Monday, September 14.")

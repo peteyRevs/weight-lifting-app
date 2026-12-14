@@ -24,14 +24,16 @@ nonisolated extension TodayPresentation {
     }
 
     /// The first that applies of: done (a finished workout started that day), today, planned (the program
-    /// schedules a session that day), rest. The prototype's precedence (v1:1431).
+    /// schedules a session that day), rest. The prototype's precedence (v1:1431), but for today with nothing
+    /// planned, which is `todayRest`: an orange date and no dot (F20 S2).
     static func mark(of day: CivilDate, trained: Set<CivilDate>, _ context: Context) -> WeekStrip.Mark {
         if trained.contains(day) {
             return .done
         }
+        let isPlanned = context.isPlanned(day)
         if day == context.today {
-            return .today
+            return isPlanned ? .today : .todayRest
         }
-        return context.isPlanned(day) ? .planned : .rest
+        return isPlanned ? .planned : .rest
     }
 }
