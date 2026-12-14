@@ -106,7 +106,7 @@ nonisolated struct TodayPresentationTests {
         #expect(card.body == "8 weeks done. Start the next block from Program.")
         #expect(card.action == TodayModel.Action(title: "Open Program", route: .openProgram))
         // Nothing is planned after the block; what was trained still shows.
-        #expect(model.weekStrip.marks == "D-T----")
+        #expect(model.weekStrip.marks == "D-t----")
         #expect(model.stats.sessions.value == "1")
         #expect(model.stats.sessions.unit == "/0")
         #expect(model.stats.volume.value == "8.1")
@@ -135,7 +135,7 @@ nonisolated struct TodayPresentationTests {
         )
         let model = TodayPresentation.make(input)
         #expect(model.card.kind == "noProgram")
-        #expect(model.weekStrip.marks == "--T----")
+        #expect(model.weekStrip.marks == "--t----")
         #expect(model.recent.rows.isEmpty)
         #expect(model.stats.volume.delta == nil)
     }

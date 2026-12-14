@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The week at a glance (v2 Today): seven columns, each a weekday letter, the date and a dot. The
 /// dot marks the day: filled grey once trained, an orange dot today, a ring for a planned session,
-/// none for a rest day. The date is ink once trained and orange today.
+/// none for a rest day, today's included. The date is ink once trained and orange today.
 ///
 /// VoiceOver reads one element per day: its `accessibilitySummary` ("Wednesday, August 19"), since
 /// "W" and "19" alone are ambiguous, with the mark in words as its value ("Done", "Today",
@@ -14,8 +14,11 @@ public struct WeekStrip: View {
         case rest
         /// A session is scheduled: a grey ring (the prototype's .18 dot is below WCAG's 3:1).
         case planned
-        /// Today, not trained yet: the date and dot in orange.
+        /// Today, not trained yet, with a session planned or trained-for: the date and dot in orange.
         case today
+        /// Today with nothing scheduled: the date in orange and no dot, so a rest day never reads as a
+        /// session (F20 S2, Pete 2026-12-13).
+        case todayRest
         /// Trained: the date in ink and a filled grey dot.
         case done
     }
@@ -81,7 +84,7 @@ private struct WeekStripDay: View {
 
     private var dateColor: Color {
         switch day.mark {
-        case .today: LedgerColor.accentText
+        case .today, .todayRest: LedgerColor.accentText
         case .done: LedgerColor.ink
         case .planned, .rest: LedgerColor.inkMuted
         }
@@ -94,7 +97,7 @@ private struct WeekStripDay: View {
         case .today: Circle().fill(LedgerColor.accentText)
         case .done: Circle().fill(LedgerColor.inkMuted)
         case .planned: Circle().strokeBorder(LedgerColor.inkMuted, lineWidth: LedgerHairline.width)
-        case .rest: Color.clear
+        case .rest, .todayRest: Color.clear
         }
     }
 }
@@ -110,6 +113,12 @@ private nonisolated enum WeekStripSpeech {
             String(localized: "Planned", bundle: .module, comment: "VoiceOver value of a day with a session planned")
         case .today:
             String(localized: "Today", bundle: .module, comment: "VoiceOver value of today in the week strip")
+        case .todayRest:
+            String(
+                localized: "Today, rest day",
+                bundle: .module,
+                comment: "VoiceOver value of today in the week strip when nothing is scheduled"
+            )
         case .done:
             String(localized: "Done", bundle: .module, comment: "VoiceOver value of a logged set and of its check")
         }

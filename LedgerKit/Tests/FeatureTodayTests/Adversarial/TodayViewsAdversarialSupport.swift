@@ -159,6 +159,7 @@
             switch mark {
             case .done: "Done"
             case .today: "Today"
+            case .todayRest: "Today, rest day"
             case .planned: "Planned"
             case .rest: "Rest day"
             }

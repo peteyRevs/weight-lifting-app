@@ -50,6 +50,7 @@ nonisolated struct TodayWeeksAdversarialTests {
     static func letter(_ mark: WeekStrip.Mark) -> Character {
         switch mark {
         case .today: "T"
+        case .todayRest: "t"
         case .planned: "P"
         case .done: "D"
         case .rest: "."
@@ -81,9 +82,9 @@ nonisolated struct TodayWeeksAdversarialTests {
     static let blockDone = "8 weeks done. Start the next block from Program."
     static let edges = [
         Row(9, 14, "Upper A", 14, "T.P.PP.", "/4", "Week 1 of 8 · ~39 min"),
-        Row(11, 7, "Rest day", 2, "P.P.PT.", "/3", "Nothing scheduled for Saturday in week 8. \(lastWeek)"),
-        Row(11, 8, "Rest day", 2, "P.P.P.T", "/3", "Nothing scheduled for Sunday in week 8. \(lastWeek)"),
-        Row(11, 9, "Today", 9, "T......", "/0", blockDone)
+        Row(11, 7, "Rest day", 2, "P.P.Pt.", "/3", "Nothing scheduled for Saturday in week 8. \(lastWeek)"),
+        Row(11, 8, "Rest day", 2, "P.P.P.t", "/3", "Nothing scheduled for Sunday in week 8. \(lastWeek)"),
+        Row(11, 9, "Today", 9, "t......", "/0", blockDone)
     ]
 
     @Test("The block's first day, its last two days and the day after read as their own weeks", arguments: edges)
@@ -104,13 +105,13 @@ nonisolated struct TodayWeeksAdversarialTests {
             3,
             "Rest day",
             2,
-            "PTP.P..",
+            "PtP.P..",
             "/3",
             "Nothing scheduled for Tuesday in week 7. Next up is Wednesday."
         ),
         Row(11, 9, "Upper A", 9, "T......", "/1", "Week 8 of 8 · Deload · ~29 min"),
-        Row(11, 10, "Rest day", 9, "PT.....", "/1", "Nothing scheduled for Tuesday in week 8. \(lastWeek)"),
-        Row(11, 11, "Today", 9, "P.T....", "/1", blockDone)
+        Row(11, 10, "Rest day", 9, "Pt.....", "/1", "Nothing scheduled for Tuesday in week 8. \(lastWeek)"),
+        Row(11, 11, "Today", 9, "P.t....", "/1", blockDone)
     ]
 
     @Test(

@@ -5,14 +5,23 @@ import LedgerPersistence
 import LedgerSync
 
 extension AppComposition {
-    /// The database is open and `host` built: makes the health store with the host's answers (`HealthHooks`), and the
-    /// transport over the health store's mirrored channel and the environment's WatchConnectivity channel (F17 S7b).
-    func makeLiveSync(over host: LocalWorkoutSessionActor) {
+    /// The database is open and `host` built: makes the health store with the host's answers (`HealthHooks`), the
+    /// host with the phone's Health calls over it (F20 S2), and the transport over the health store's mirrored channel
+    /// and the environment's WatchConnectivity channel (F17 S7b).
+    func makeLiveSync(over host: LocalWorkoutSessionActor, stores: LedgerStores) {
         let hooks = HealthHooks(
             watchTookPart: { workout in await host.hasWatchParticipant(workout) },
             onMirrorStart: { [weak self] _ in await self?.connectLiveSync() }
         )
         healthStore = environment.makeHealthStore(hooks)
+        if let healthStore, environment.asksForHealth {
+            healthSession = PhoneHealthSession(
+                base: host,
+                health: healthStore,
+                programs: stores.programs,
+                records: stores.workouts
+            )
+        }
         if let healthStore, let watchConnectivity = environment.watchConnectivity {
             transport = CompositeTransport(
                 mirroring: MirroringTransport(channel: healthStore.remoteChannel, clock: environment.syncClock),
@@ -117,8 +126,9 @@ extension AppComposition {
     }
 
     /// Binds the six stores (the workouts also as their Health statistics, F19 S6b), this device's id, the live
-    /// workout's host, the haptics its cover plays and the announcements it makes (F10 S6, S7), the health store (F16
-    /// S3a), the live connection (F17 S7b) and the companion transport (F19); binds nothing until the database is open.
+    /// workout's host (with the phone's Health calls when there is a health store, F20 S2), the haptics its cover
+    /// plays and the announcements it makes (F10 S6, S7), the health store (F16 S3a), the live connection (F17 S7b)
+    /// and the companion transport (F19); binds nothing until the database is open.
     /// The app binds once, process-wide, through `prepareDependencies`; the logger and the other device keys keep
     /// their live values (stubs until F20–F23).
     public func bind(_ values: inout DependencyValues) {
@@ -135,11 +145,13 @@ extension AppComposition {
             }
         }
         if let session {
-            values.workoutSession = session
+            // The phone's Health calls ride on the host's start and finish (F20 S2).
+            let client: any WorkoutSessionClient = healthSession ?? session
+            values.workoutSession = client
             #if DEBUG
                 if let failures = environment.failedFinishes {
                     // A UI test's failing save (`UITestSaveFailures`).
-                    values.workoutSession = UITestFailingFinishSession(base: session, failures: failures)
+                    values.workoutSession = UITestFailingFinishSession(base: client, failures: failures)
                 }
             #endif
             values.haptics = LiveHaptics()

@@ -98,3 +98,18 @@ public enum HealthError: Error, Equatable, Sendable {
     /// A HealthKit error none of the cases names, by its code alone.
     case underlying(code: Int)
 }
+
+public extension HealthWorkoutMetadata {
+    /// What Health keeps of `workout`, the same whichever device writes it: the program's name when `activeProgram`
+    /// is the workout's own, the day's name for a workout of a program day, the volume in exact grams and the sets
+    /// done. The watch writes it as its session ends; the phone, for a workout it logged alone (F20 S2).
+    init(_ workout: WorkoutState, activeProgram: Program?) {
+        self.init(
+            workoutID: workout.id,
+            programName: activeProgram.flatMap { $0.id == workout.source?.programID ? $0.name : nil },
+            dayName: workout.source == nil ? nil : workout.name,
+            totalVolume: Weight(grams: workout.volume.gramReps),
+            doneSets: workout.doneSets
+        )
+    }
+}

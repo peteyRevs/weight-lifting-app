@@ -14,10 +14,10 @@ nonisolated extension TodayBlockEdgesAdversarialTests {
 
     /// The seed with week 8 emptied: Saturday 10-31 is the block's last session.
     static let emptyLastWeek = [
-        Row(11, 1, "Rest day", 26, "P.P.PPT", "/4", "Nothing scheduled for Sunday in week 7. \(noneLeft)"),
-        Row(11, 2, "Rest day", 2, "T......", "/0", "Nothing scheduled for Monday in week 8. \(lastWeek)"),
-        Row(11, 8, "Rest day", 2, "......T", "/0", "Nothing scheduled for Sunday in week 8. \(lastWeek)"),
-        Row(11, 9, "Today", 9, "T......", "/0", "8 weeks done. Start the next block from Program.")
+        Row(11, 1, "Rest day", 26, "P.P.PPt", "/4", "Nothing scheduled for Sunday in week 7. \(noneLeft)"),
+        Row(11, 2, "Rest day", 2, "t......", "/0", "Nothing scheduled for Monday in week 8. \(lastWeek)"),
+        Row(11, 8, "Rest day", 2, "......t", "/0", "Nothing scheduled for Sunday in week 8. \(lastWeek)"),
+        Row(11, 9, "Today", 9, "t......", "/0", "8 weeks done. Start the next block from Program.")
     ]
 
     @Test(
@@ -33,10 +33,10 @@ nonisolated extension TodayBlockEdgesAdversarialTests {
     /// Eight weeks that train once, on Monday 09-14.
     static let oneSession = [
         Row(9, 14, "Upper A", 14, "T......", "/1", "Week 1 of 8 · ~39 min"),
-        Row(9, 15, "Rest day", 14, "PT.....", "/1", "Nothing scheduled for Tuesday in week 1. \(noneLeft)"),
-        Row(10, 14, "Rest day", 12, "..T....", "/0", "Nothing scheduled for Wednesday in week 5. \(noneLeft)"),
-        Row(11, 1, "Rest day", 26, "......T", "/0", "Nothing scheduled for Sunday in week 7. \(noneLeft)"),
-        Row(11, 2, "Rest day", 2, "T......", "/0", "Nothing scheduled for Monday in week 8. \(lastWeek)")
+        Row(9, 15, "Rest day", 14, "Pt.....", "/1", "Nothing scheduled for Tuesday in week 1. \(noneLeft)"),
+        Row(10, 14, "Rest day", 12, "..t....", "/0", "Nothing scheduled for Wednesday in week 5. \(noneLeft)"),
+        Row(11, 1, "Rest day", 26, "......t", "/0", "Nothing scheduled for Sunday in week 7. \(noneLeft)"),
+        Row(11, 2, "Rest day", 2, "t......", "/0", "Nothing scheduled for Monday in week 8. \(lastWeek)")
     ]
 
     @Test(
@@ -61,7 +61,7 @@ nonisolated extension TodayBlockEdgesAdversarialTests {
             20,
             "Rest day",
             14,
-            "P.P.PPT",
+            "P.P.PPt",
             "/4",
             "Nothing scheduled for Sunday in week 1. \(Self.noneLeft)"
         )
@@ -70,7 +70,7 @@ nonisolated extension TodayBlockEdgesAdversarialTests {
             21,
             "Rest day",
             21,
-            "T......",
+            "t......",
             "/0",
             "Nothing scheduled for Monday in week 2. \(Self.lastWeek)"
         )
@@ -86,9 +86,9 @@ nonisolated extension TodayBlockEdgesAdversarialTests {
     /// The block begun on Wednesday 09-16 with week 8 emptied: week 7 ends on Tuesday 11-03 and week 8 begins
     /// on Wednesday 11-04, inside one Monday strip.
     static let shifted = [
-        Row(11, 3, "Rest day", 2, "PT.....", "/1", "Nothing scheduled for Tuesday in week 7. \(noneLeft)"),
-        Row(11, 4, "Rest day", 2, "P.T....", "/1", "Nothing scheduled for Wednesday in week 8. \(lastWeek)"),
-        Row(11, 10, "Rest day", 9, ".T.....", "/0", "Nothing scheduled for Tuesday in week 8. \(lastWeek)")
+        Row(11, 3, "Rest day", 2, "Pt.....", "/1", "Nothing scheduled for Tuesday in week 7. \(noneLeft)"),
+        Row(11, 4, "Rest day", 2, "P.t....", "/1", "Nothing scheduled for Wednesday in week 8. \(lastWeek)"),
+        Row(11, 10, "Rest day", 9, ".t.....", "/0", "Nothing scheduled for Tuesday in week 8. \(lastWeek)")
     ]
 
     @Test("The last week is the program's, not the strip's: a block begun on a Wednesday", arguments: shifted)

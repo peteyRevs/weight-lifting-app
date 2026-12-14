@@ -28,7 +28,7 @@ nonisolated struct TodayRobustnessAdversarialTests {
         let today = try #require(program.startDate.adding(days: offset))
         let model = try TodayPresentation.make(Support.input(program, now: Support.moment(today)))
         #expect(model.weekStrip.count == 7)
-        #expect(model.weekStrip.allSatisfy { $0.mark == .rest || $0.mark == .today })
+        #expect(model.weekStrip.allSatisfy { $0.mark == .rest || $0.mark == .todayRest })
         #expect(model.stats.sessions.unit == "/0")
         print(
             "TodayRobustnessAdversarialTests empty program, day \(offset): \(Self.kind(model)), \(model.header.title)"

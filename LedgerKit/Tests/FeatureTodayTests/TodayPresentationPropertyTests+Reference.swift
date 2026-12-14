@@ -163,8 +163,8 @@ nonisolated extension TodayPresentationPropertyTests {
         #expect(strip.map { $0.accessibilitySummary.replacing("Today, ", with: "") } == spoken, context)
         let todayIndex = try #require(days.firstIndex { reference.isSameDay($0, input.now) })
         let todaysMark = strip[todayIndex].mark
-        #expect(todaysMark == .today || todaysMark == .done, context)
-        #expect(strip.count { $0.mark == .today } <= 1, context)
+        #expect([.today, .todayRest, .done].contains(todaysMark), context)
+        #expect(strip.count { $0.mark == .today || $0.mark == .todayRest } <= 1, context)
     }
 
     /// The tiles and the strip agree on what was done, the sessions that started in the seven days, and on

@@ -30,7 +30,7 @@ nonisolated struct ModuleCopyTests {
     /// the change that gives it a copy file and a catalog, and `notYetConverted_stillFailsTheAudit` fails for a
     /// module that could leave it and has not.
     static let notYetConverted = [
-        "LedgerDesign": "14 lookups in six files (VoiceOver words in WeekStrip and SetRow, the Debug menu, the "
+        "LedgerDesign": "15 lookups in six files (VoiceOver words in WeekStrip and SetRow, the Debug menu, the "
             + "gallery's samples); the chore after F09 S1 converts it"
     ]
 
@@ -51,7 +51,8 @@ nonisolated struct ModuleCopyTests {
         "LedgerAppKit": CopyAudit.Exemptions(
             // The UI-test launch argument (twice) and the temporary database's path: read by the launch, never drawn.
             literals: [
-                "AppComposition.swift": ["-LEDGER_UITEST", "LedgerUITest-/ledger.sqlite"],
+                "AppComposition.swift": ["-LEDGER_UITEST"],
+                "AppComposition+Environment.swift": ["-LEDGER_UITEST", "LedgerUITest-/ledger.sqlite"],
                 // A UI test's own date (F09 S5): the two launch arguments, and what stops a launch whose
                 // instant cannot be read. Read by the launch or by the test's author, never drawn.
                 // "Z" is how an instant spells "no offset", which the argument's reader compares with.

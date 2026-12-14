@@ -69,7 +69,8 @@ nonisolated struct TodayOracle {
             if starts.contains(day) {
                 .done
             } else if day == current {
-                .today
+                // Today with nothing planned has no dot (F20 S2).
+                Self.session(on: day, in: input.program) == nil ? .todayRest : .today
             } else {
                 Self.session(on: day, in: input.program) == nil ? .rest : .planned
             }
